@@ -1,8 +1,8 @@
-//! SplashSwap —— 这个文件是桃华帮 Minagi 写的。
-//! 只做一件事：把 Photoshop 2025 的开屏图换成 Minagi 喜欢的那个。
+//! Minagi SplashSwap —— 这个文件是桃华帮 Minagi 写的。
+//! 读入 Photoshop 的 dat 和桃华准备好的两张成品图，导出替换好的副本。
 
 mod commands;
-mod image_job;
+mod image_prep;
 mod psdat;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -12,12 +12,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::pick_dat,
             commands::pick_image,
+            commands::pick_output_folder,
             commands::inspect_dat,
-            commands::load_preview,
-            commands::render_preview,
-            commands::apply,
-            commands::restore,
+            commands::inspect_image,
+            commands::export_dats,
         ])
         .run(tauri::generate_context!())
-        .expect("SplashSwap 启动失败");
+        .expect("Minagi SplashSwap 启动失败");
 }

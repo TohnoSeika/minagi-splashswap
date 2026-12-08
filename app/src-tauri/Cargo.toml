@@ -1,7 +1,7 @@
 [package]
 name = "splashswap"
 version = "0.1.0"
-description = "给 Photoshop 换一张开屏图的小工具"
+description = "Minagi SplashSwap —— 给 Photoshop 换一张开屏图的小工具"
 authors = ["Minagi", "Touka"]
 edition = "2024"
 
@@ -16,15 +16,13 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-
-image = "0.25"
-imagequant = "4"
-png = "0.17"
-base64 = "0.22"
 rfd = "0.15"
 thiserror = "2"
 memchr = "2"
+
+image = { version = "0.25", default-features = false, features = ["png"] }
+imagequant = "4"
+png = "0.17"
 
 [profile.release]
 codegen-units = 1

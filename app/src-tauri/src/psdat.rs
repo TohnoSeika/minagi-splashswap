@@ -56,6 +56,8 @@ pub enum DatError {
     },
     #[error("这不是一张完整的 PNG")]
     InvalidPng,
+    #[error("新图需要是索引色 PNG（调色板模式）")]
+    NotIndexed,
 }
 
 pub struct DatFile {
@@ -92,15 +94,16 @@ impl DatFile {
         Ok(Self { bytes, entries })
     }
 
+    #[cfg(test)]
     pub fn find_by_size(&self, width: u32, height: u32) -> Option<&Entry> {
         self.entries
             .iter()
             .find(|entry| entry.width == width && entry.height == height)
     }
 
-    /// 文件里有没有 moeen 工具留下的记号，用来判断开屏是不是被换过。
-    pub fn is_customized(&self) -> bool {
-        memmem::find(&self.bytes, &ENTRY_END_MARKER).is_some()
+    /// 按 moeen 工具列表里的编号取条目，编号从 1 开始。
+    pub fn entry_at(&self, index: usize) -> Option<&Entry> {
+        self.entries.get(index.checked_sub(1)?)
     }
 
     /// 按 moeen 工具的做法把条目原地换掉：文件长度不变，空出来的地方补零。
@@ -136,6 +139,10 @@ fn validate_replacement(png: &[u8], entry: &Entry) -> Result<(), DatError> {
         return Err(DatError::InvalidPng);
     };
 
+    if png_color_type(png) != Some(3) {
+        return Err(DatError::NotIndexed);
+    }
+
     if width != entry.width || height != entry.height {
         return Err(DatError::SizeMismatch {
             width,
@@ -160,6 +167,20 @@ pub fn png_size(png: &[u8]) -> Option<(u32, u32)> {
     }
 
     Some((read_u32(png, 16)?, read_u32(png, 20)?))
+}
+
+/// 读一张 PNG 的 IHDR 颜色类型。3 是索引色，Photoshop 的开屏资源只认这个。
+pub fn png_color_type(png: &[u8]) -> Option<u8> {
+    if png.len() < 26 || &png[..8] != PNG_SIGNATURE {
+        return None;
+    }
+
+    let length = read_u32(png, 8)?;
+    if length != IHDR_LENGTH || &png[12..16] != b"IHDR" {
+        return None;
+    }
+
+    Some(png[25])
 }
 
 /// 从头走一张 PNG 的 chunk，返回条目结束位置和尺寸。

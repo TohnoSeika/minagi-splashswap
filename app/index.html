@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SplashSwap</title>
+    <title>Minagi SplashSwap</title>
     <link rel="stylesheet" href="/src/styles.css" />
     <script type="module" src="/src/main.ts" defer></script>
   </head>
@@ -11,8 +11,8 @@
   <body>
     <header id="titlebar" data-tauri-drag-region>
       <span class="titlebar-brand" data-tauri-drag-region>
-        <span class="titlebar-mark">S</span>
-        <span class="titlebar-title">SplashSwap</span>
+        <span class="titlebar-mark">M</span>
+        <span class="titlebar-title">Minagi SplashSwap</span>
       </span>
       <div class="titlebar-controls">
         <button id="btn-minimize" class="titlebar-btn" title="最小化">─</button>
@@ -23,22 +23,26 @@
     <main id="app">
       <section class="view" data-view="start">
         <div class="panel start-panel">
-          <h2>准备开始</h2>
-          <div class="field-row">
-            <label class="field">
-              <span>软件</span>
-              <select id="app-select">
-                <option value="photoshop">Adobe Photoshop</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>版本</span>
-              <select id="version-select">
-                <option value="2025">2025</option>
-              </select>
-            </label>
+          <div class="wizard-body">
+            <h2>准备开始</h2>
+            <div class="field-row">
+              <label class="field">
+                <span>软件</span>
+                <select id="app-select">
+                  <option value="photoshop">Adobe Photoshop</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>版本</span>
+                <select id="version-select">
+                  <option value="2025">2025</option>
+                  <option value="2024">2024</option>
+                  <option value="2023">2023</option>
+                </select>
+              </label>
+            </div>
           </div>
-          <div class="start-actions">
+          <div class="wizard-actions start-actions">
             <button id="to-files" class="primary">下一步</button>
           </div>
         </div>
@@ -46,16 +50,16 @@
 
       <section class="view" data-view="files" hidden>
         <div class="panel files-panel">
-          <div class="files-form">
+          <div class="wizard-body">
             <h2 class="panel-title">载入资源文件</h2>
 
             <div class="dat-field">
               <div class="dat-title">
-                <span>High 分辨率</span>
-                <span class="hint">1532 × 1032</span>
+                <span>PSIconsHighRes.dat</span>
+                <span id="high-dat-hint" class="hint">1532 × 1032</span>
               </div>
               <div class="dat-pick">
-                <input id="high-path" readonly placeholder="选择 .dat 文件" />
+                <input id="high-path" readonly placeholder="拖入或选择 .dat 文件" />
                 <button class="secondary" data-pick="high">浏览</button>
               </div>
               <p id="high-status" class="dat-status"></p>
@@ -63,77 +67,60 @@
 
             <div class="dat-field">
               <div class="dat-title">
-                <span>Low 分辨率</span>
-                <span class="hint">766 × 516</span>
+                <span>PSIconsLowRes.dat</span>
+                <span id="low-dat-hint" class="hint">766 × 516</span>
               </div>
               <div class="dat-pick">
-                <input id="low-path" readonly placeholder="选择 .dat 文件" />
+                <input id="low-path" readonly placeholder="拖入或选择 .dat 文件" />
                 <button class="secondary" data-pick="low">浏览</button>
               </div>
               <p id="low-status" class="dat-status"></p>
             </div>
+          </div>
 
-            <div class="start-actions files-actions">
-              <button id="back-to-start" class="primary">上一步</button>
-              <button id="to-editor" class="primary" disabled>下一步</button>
-            </div>
+          <div class="wizard-actions">
+            <button id="back-to-start" class="primary">上一步</button>
+            <button id="to-images" class="primary" disabled>下一步</button>
           </div>
         </div>
       </section>
 
-      <section class="view" data-view="editor" hidden>
-        <header class="view-head">
-          <button id="back-to-files" class="ghost">← 上一步</button>
-          <span id="editor-target" class="target-label"></span>
-          <button id="restore" class="ghost" hidden>还原原版</button>
-        </header>
+      <section class="view" data-view="images" hidden>
+        <div class="panel images-panel">
+          <div class="wizard-body">
+            <h2 class="panel-title">载入成品图片</h2>
 
-        <div class="editor-body">
-          <div class="crop-column">
-            <div id="crop-stage" class="crop-stage">
-              <img id="crop-image" alt="" hidden />
-              <div id="crop-empty" class="crop-empty">
-                <span>还没有选图片</span>
-                <button id="pick-image-empty" class="secondary">选择图片</button>
+            <div class="dat-field">
+              <div class="dat-title">
+                <span>High 图片</span>
+                <span id="high-image-hint" class="hint">1532 × 1032</span>
               </div>
+              <div class="dat-pick">
+                <input id="high-image-path" readonly placeholder="拖入或选择准备好的 PNG" />
+                <button class="secondary" data-pick-image="high">浏览</button>
+              </div>
+              <p id="high-image-status" class="dat-status"></p>
             </div>
-            <div class="crop-toolbar">
-              <button id="pick-image" class="ghost">选择图片</button>
-              <span id="image-info" class="hint"></span>
-              <button id="reset-crop" class="ghost">复位</button>
+
+            <div class="dat-field">
+              <div class="dat-title">
+                <span>Low 图片</span>
+                <span id="low-image-hint" class="hint">766 × 516</span>
+              </div>
+              <div class="dat-pick">
+                <input id="low-image-path" readonly placeholder="拖入或选择准备好的 PNG" />
+                <button class="secondary" data-pick-image="low">浏览</button>
+              </div>
+              <p id="low-image-status" class="dat-status"></p>
             </div>
-            <p class="crop-help">拖动图片定位 · 滚轮缩放 · 方向键微调 · 双击复位 · 输出比例 383 : 258</p>
           </div>
 
-          <aside class="side-column">
-            <div class="panel preview-panel">
-              <h3>处理后的样子</h3>
-              <div class="output-frame">
-                <img id="output-preview" alt="" hidden />
-                <span id="output-placeholder" class="hint">选好图片后这里会出现预览</span>
-              </div>
-              <p id="output-meta" class="hint"></p>
-            </div>
+          <p id="apply-status" class="status apply-status"></p>
 
-            <div class="panel size-panel">
-              <div class="size-head">
-                <span>High</span>
-                <span id="high-size" class="hint">—</span>
-              </div>
-              <div class="size-bar"><i id="high-bar"></i></div>
-              <p id="high-meta" class="size-meta"></p>
-
-              <div class="size-head">
-                <span>Low</span>
-                <span id="low-size" class="hint">—</span>
-              </div>
-              <div class="size-bar"><i id="low-bar"></i></div>
-              <p id="low-meta" class="size-meta"></p>
-            </div>
-
-            <button id="apply" class="primary wide" disabled>应用到 Photoshop</button>
-            <p id="apply-status" class="status"></p>
-          </aside>
+          <div class="wizard-actions">
+            <button id="back-to-files" class="primary">上一步</button>
+            <button id="apply" class="primary" disabled>生成文件</button>
+          </div>
         </div>
       </section>
     </main>

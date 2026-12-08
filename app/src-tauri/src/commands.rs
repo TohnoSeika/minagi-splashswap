@@ -1,37 +1,26 @@
-//! 前端能碰到的那些命令。真正干活的都在 psdat 和 image_job 里。
+//! 前端能碰到的那些命令。真正干活的都在 psdat 里。
+//! 这里只负责读 dat、验图片，然后把替换好图片的副本写到用户选的地方。
 
 use std::path::{Path, PathBuf};
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 
-use crate::image_job;
-use crate::psdat::DatFile;
-
-const BACKUP_FOLDER: &str = "备份";
-
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub struct Crop {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
+use crate::image_prep;
+use crate::psdat::{DatFile, Entry};
 
 #[derive(Debug, Deserialize)]
-pub struct DatTarget {
-    pub path: String,
+pub struct ExportSlot {
+    pub dat: String,
+    pub image: String,
     pub width: u32,
     pub height: u32,
+    pub entry: usize,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct ApplyRequest {
-    pub source: String,
-    pub high: DatTarget,
-    pub low: DatTarget,
-    pub crop: Crop,
+pub struct ExportRequest {
+    pub high: ExportSlot,
+    pub low: ExportSlot,
 }
 
 #[derive(Debug, Serialize)]
@@ -43,49 +32,26 @@ pub struct DatInfo {
     pub height: u32,
     pub slot_bytes: usize,
     pub limit_bytes: usize,
-    pub writable: bool,
-    pub customized: bool,
-    pub backup_exists: bool,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PreviewInfo {
+pub struct ImageInfo {
+    pub path: String,
     pub width: u32,
     pub height: u32,
-    pub data_url: String,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RenderInfo {
-    pub data_url: String,
     pub bytes: usize,
+    pub limit_bytes: usize,
     pub colors: usize,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RenderTarget {
-    pub width: u32,
-    pub height: u32,
-    pub max_bytes: usize,
-}
-
-#[derive(Debug, Serialize)]
-pub struct RenderPairInfo {
-    pub high: RenderInfo,
-    pub low: RenderInfo,
+    pub converted: bool,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ApplyInfo {
+pub struct ExportInfo {
+    pub folder_path: String,
     pub high_bytes: usize,
     pub low_bytes: usize,
-    pub high_colors: usize,
-    pub low_colors: usize,
-    pub backup_dir: String,
 }
 
 #[tauri::command]
@@ -105,7 +71,7 @@ pub async fn pick_dat() -> Option<String> {
 pub async fn pick_image() -> Option<String> {
     tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
-            .add_filter("图片", &["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "gif"])
+            .add_filter("PNG 图片", &["png"])
             .pick_file()
             .map(|path| path.display().to_string())
     })
@@ -115,241 +81,197 @@ pub async fn pick_image() -> Option<String> {
 }
 
 #[tauri::command]
-pub async fn inspect_dat(path: String, width: u32, height: u32) -> Result<DatInfo, String> {
-    tauri::async_runtime::spawn_blocking(move || inspect_now(path, width, height))
+pub async fn pick_output_folder() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("选择保存位置")
+            .pick_folder()
+            .map(|path| path.display().to_string())
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+#[tauri::command]
+pub async fn inspect_dat(
+    path: String,
+    width: u32,
+    height: u32,
+    entry_index: usize,
+) -> Result<DatInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || inspect_dat_now(path, width, height, entry_index))
         .await
         .map_err(|error| format!("后台任务失败：{error}"))?
 }
 
 #[tauri::command]
-pub async fn load_preview(path: String) -> Result<PreviewInfo, String> {
-    tauri::async_runtime::spawn_blocking(move || load_preview_now(&path))
+pub async fn inspect_image(
+    path: String,
+    width: u32,
+    height: u32,
+    max_bytes: usize,
+) -> Result<ImageInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || inspect_image_now(path, width, height, max_bytes))
         .await
         .map_err(|error| format!("后台任务失败：{error}"))?
 }
 
 #[tauri::command]
-pub async fn render_preview(
-    source: String,
-    crop: Crop,
-    high: RenderTarget,
-    low: RenderTarget,
-) -> Result<RenderPairInfo, String> {
-    tauri::async_runtime::spawn_blocking(move || render_preview_now(source, crop, high, low))
+pub async fn export_dats(
+    request: ExportRequest,
+    output_dir: String,
+    folder_name: String,
+) -> Result<ExportInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || export_now(request, output_dir, folder_name))
         .await
         .map_err(|error| format!("后台任务失败：{error}"))?
 }
 
-#[tauri::command]
-pub async fn apply(request: ApplyRequest) -> Result<ApplyInfo, String> {
-    tauri::async_runtime::spawn_blocking(move || apply_now(request))
-        .await
-        .map_err(|error| format!("后台任务失败：{error}"))?
-}
-
-#[tauri::command]
-pub async fn restore(path: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || restore_now(&path))
-        .await
-        .map_err(|error| format!("后台任务失败：{error}"))?
-}
-
-fn inspect_now(path: String, width: u32, height: u32) -> Result<DatInfo, String> {
-    let file = Path::new(&path);
-    let dat = DatFile::read(file).map_err(|error| error.to_string())?;
-
+/// 按版本参数里的条目编号取，再核对尺寸。尺寸重复的 dat 也不会拿错。
+fn find_entry<'a>(
+    dat: &'a DatFile,
+    entry_index: usize,
+    width: u32,
+    height: u32,
+) -> Result<&'a Entry, String> {
     let entry = dat
-        .find_by_size(width, height)
-        .ok_or_else(|| format!("没找到 {width}×{height} 的条目，可能选错了文件"))?;
+        .entry_at(entry_index)
+        .ok_or_else(|| format!("dat 里没有条目 #{entry_index}，可能选错了文件"))?;
+
+    if entry.width != width || entry.height != height {
+        return Err(format!(
+            "条目 #{entry_index} 是 {}×{}，这个版本需要 {width}×{height}",
+            entry.width, entry.height
+        ));
+    }
+
+    Ok(entry)
+}
+
+fn inspect_dat_now(
+    path: String,
+    width: u32,
+    height: u32,
+    entry_index: usize,
+) -> Result<DatInfo, String> {
+    let dat = DatFile::read(Path::new(&path)).map_err(|error| error.to_string())?;
+    let entry = find_entry(&dat, entry_index, width, height)?;
 
     Ok(DatInfo {
-        path: path.clone(),
+        path,
         entry_index: entry.index,
         width: entry.width,
         height: entry.height,
         slot_bytes: entry.length,
         limit_bytes: entry.replacement_limit(),
-        writable: is_writable(file),
-        customized: dat.is_customized(),
-        backup_exists: backup_path(file).is_some_and(|path| path.exists()),
     })
 }
 
-fn load_preview_now(path: &str) -> Result<PreviewInfo, String> {
-    let preview = image_job::load_preview(Path::new(path))?;
+fn inspect_image_now(
+    path: String,
+    width: u32,
+    height: u32,
+    max_bytes: usize,
+) -> Result<ImageInfo, String> {
+    let bytes = std::fs::read(&path).map_err(|error| format!("读取图片失败：{error}"))?;
+    let prepared = image_prep::prepare(&bytes, width, height, max_bytes)?;
 
-    Ok(PreviewInfo {
-        width: preview.width,
-        height: preview.height,
-        data_url: to_data_url(&preview.png),
+    Ok(ImageInfo {
+        path,
+        width,
+        height,
+        bytes: prepared.png.len(),
+        limit_bytes: max_bytes,
+        colors: prepared.colors,
+        converted: prepared.converted,
     })
 }
 
-fn render_preview_now(
-    source: String,
-    crop: Crop,
-    high: RenderTarget,
-    low: RenderTarget,
-) -> Result<RenderPairInfo, String> {
-    let rendered = image_job::render_pair(
-        Path::new(&source),
-        crop_rect(crop),
-        target_of(high),
-        target_of(low),
-    )?;
+fn export_now(
+    request: ExportRequest,
+    output_dir: String,
+    folder_name: String,
+) -> Result<ExportInfo, String> {
+    let high_dat = prepare_slot(&request.high)?;
+    let low_dat = prepare_slot(&request.low)?;
 
-    Ok(RenderPairInfo {
-        high: render_info(rendered.high),
-        low: render_info(rendered.low),
-    })
-}
+    validate_folder_name(&folder_name)?;
 
-fn render_info(rendered: image_job::Rendered) -> RenderInfo {
-    RenderInfo {
-        data_url: to_data_url(&rendered.png),
-        bytes: rendered.png.len(),
-        colors: rendered.colors,
-    }
-}
+    let parent = Path::new(&output_dir);
+    let folder = unique_folder(parent, &folder_name);
+    std::fs::create_dir(&folder).map_err(|error| format!("创建保存文件夹失败：{error}"))?;
 
-fn target_of(target: RenderTarget) -> image_job::Target {
-    image_job::Target {
-        width: target.width,
-        height: target.height,
-        max_bytes: target.max_bytes,
-    }
-}
+    let high_dest = destination(&request.high.dat, &folder)?;
+    let low_dest = destination(&request.low.dat, &folder)?;
 
-fn apply_now(request: ApplyRequest) -> Result<ApplyInfo, String> {
-    let source = Path::new(&request.source);
-    let high_path = Path::new(&request.high.path);
-    let low_path = Path::new(&request.low.path);
-
-    let high_dat = DatFile::read(high_path).map_err(|error| error.to_string())?;
-    let low_dat = DatFile::read(low_path).map_err(|error| error.to_string())?;
-
-    let high_entry = high_dat
-        .find_by_size(request.high.width, request.high.height)
-        .ok_or_else(|| format!("High 文件里没有 {}×{} 的条目", request.high.width, request.high.height))?;
-    let low_entry = low_dat
-        .find_by_size(request.low.width, request.low.height)
-        .ok_or_else(|| format!("Low 文件里没有 {}×{} 的条目", request.low.width, request.low.height))?;
-
-    let rect = crop_rect(request.crop);
-    let rendered = image_job::render_pair(
-        source,
-        rect,
-        image_job::Target {
-            width: high_entry.width,
-            height: high_entry.height,
-            max_bytes: high_entry.replacement_limit(),
-        },
-        image_job::Target {
-            width: low_entry.width,
-            height: low_entry.height,
-            max_bytes: low_entry.replacement_limit(),
-        },
-    )?;
-
-    let high_new = high_dat
-        .replace(high_entry, &rendered.high.png)
-        .map_err(|error| error.to_string())?;
-    let low_new = low_dat
-        .replace(low_entry, &rendered.low.png)
-        .map_err(|error| error.to_string())?;
-
-    ensure_writable(high_path)?;
-    ensure_writable(low_path)?;
-
-    let high_backup = ensure_backup(high_path)?;
-    let low_backup = ensure_backup(low_path)?;
-
-    write_atomically(high_path, &high_new)?;
-    write_atomically(low_path, &low_new)?;
-
-    Ok(ApplyInfo {
-        high_bytes: rendered.high.png.len(),
-        low_bytes: rendered.low.png.len(),
-        high_colors: rendered.high.colors,
-        low_colors: rendered.low.colors,
-        backup_dir: high_backup
-            .parent()
-            .or(low_backup.parent())
-            .map(|path| path.display().to_string())
-            .unwrap_or_default(),
-    })
-}
-
-fn restore_now(path: &str) -> Result<(), String> {
-    let file = Path::new(path);
-    let backup = backup_path(file).ok_or("这个路径没有备份位置")?;
-
-    if !backup.exists() {
-        return Err("没有找到备份，没办法还原".to_string());
+    if high_dest == low_dest {
+        return Err("两个 dat 的文件名一样，没办法放进同一个文件夹".to_string());
     }
 
-    std::fs::copy(&backup, file).map_err(|error| format!("还原失败：{error}"))?;
+    std::fs::write(&high_dest, &high_dat)
+        .map_err(|error| format!("保存 High 副本失败：{error}"))?;
+    std::fs::write(&low_dest, &low_dat)
+        .map_err(|error| format!("保存 Low 副本失败：{error}"))?;
+
+    Ok(ExportInfo {
+        folder_path: folder.display().to_string(),
+        high_bytes: high_dat.len(),
+        low_bytes: low_dat.len(),
+    })
+}
+
+fn validate_folder_name(name: &str) -> Result<(), String> {
+    let invalid = name.is_empty()
+        || name.contains(|c: char| c.is_control() || "\\/:*?\"<>|".contains(c));
+
+    if invalid {
+        return Err("保存文件夹名字不合法".to_string());
+    }
 
     Ok(())
 }
 
-fn crop_rect(crop: Crop) -> image_job::CropRect {
-    image_job::CropRect {
-        x: crop.x,
-        y: crop.y,
-        width: crop.width,
-        height: crop.height,
-    }
-}
-
-fn to_data_url(png: &[u8]) -> String {
-    format!("data:image/png;base64,{}", STANDARD.encode(png))
-}
-
-fn is_writable(path: &Path) -> bool {
-    std::fs::OpenOptions::new().write(true).open(path).is_ok()
-}
-
-fn ensure_writable(path: &Path) -> Result<(), String> {
-    if is_writable(path) {
-        return Ok(());
+/// 同一秒内点两次也不会撞名，第二个起会加 _2、_3。
+fn unique_folder(parent: &Path, name: &str) -> PathBuf {
+    let first = parent.join(name);
+    if !first.exists() {
+        return first;
     }
 
-    Err(format!(
-        "{} 被占用或只读，先关掉 Photoshop 再试",
-        path.display()
-    ))
-}
-
-fn backup_path(path: &Path) -> Option<PathBuf> {
-    let parent = path.parent()?;
-    let name = path.file_name()?;
-
-    Some(parent.join(BACKUP_FOLDER).join(name))
-}
-
-fn ensure_backup(path: &Path) -> Result<PathBuf, String> {
-    let target = backup_path(path).ok_or("这个路径没有备份位置")?;
-    if target.exists() {
-        return Ok(target);
+    for suffix in 2usize.. {
+        let candidate = parent.join(format!("{name}_{suffix}"));
+        if !candidate.exists() {
+            return candidate;
+        }
     }
 
-    if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent).map_err(|error| format!("建备份目录失败：{error}"))?;
-    }
-
-    std::fs::copy(path, &target).map_err(|error| format!("备份失败：{error}"))?;
-
-    Ok(target)
+    unreachable!()
 }
 
-fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let temp = path.with_extension("dat.tmp");
+fn prepare_slot(slot: &ExportSlot) -> Result<Vec<u8>, String> {
+    let dat_path = Path::new(&slot.dat);
+    let image_path = Path::new(&slot.image);
 
-    std::fs::write(&temp, bytes).map_err(|error| format!("写临时文件失败：{error}"))?;
+    let dat = DatFile::read(dat_path).map_err(|error| error.to_string())?;
+    let entry = find_entry(&dat, slot.entry, slot.width, slot.height)?;
 
-    std::fs::rename(&temp, path).map_err(|error| {
-        let _ = std::fs::remove_file(&temp);
-        format!("替换原文件失败：{error}")
-    })
+    let source = std::fs::read(image_path).map_err(|error| format!("读取图片失败：{error}"))?;
+    let prepared = image_prep::prepare(
+        &source,
+        slot.width,
+        slot.height,
+        entry.replacement_limit(),
+    )?;
+
+    dat.replace(entry, &prepared.png)
+        .map_err(|error| error.to_string())
+}
+
+fn destination(source: &str, directory: &Path) -> Result<PathBuf, String> {
+    let name = Path::new(source)
+        .file_name()
+        .ok_or("原 dat 路径没有文件名")?;
+
+    Ok(directory.join(name))
 }
