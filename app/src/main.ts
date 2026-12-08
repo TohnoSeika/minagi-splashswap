@@ -6,11 +6,17 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 type Target = { width: number; height: number; entry: number };
 type Version = { high: Target; low: Target };
-type AppConfig = { label: string; versions: Record<string, Version> };
+type AppConfig = {
+  label: string;
+  /** 资源文件的位置说明，按分类各不相同；留空就不显示。 */
+  resourcesHint: string;
+  versions: Record<string, Version>;
+};
 
 const APPS: Record<string, AppConfig> = {
   photoshop: {
     label: "Adobe Photoshop",
+    resourcesHint: "资源文件位于 Photoshop 安装文件夹的 Resources 文件夹内",
     versions: {
       "2025": {
         high: { width: 1532, height: 1032, entry: 2429 },
@@ -47,6 +53,7 @@ type ImageInfo = {
   limitBytes: number;
   colors: number;
   converted: boolean;
+  preview: string;
 };
 
 type ExportInfo = {
@@ -99,6 +106,7 @@ const highStatus = must<HTMLElement>("#high-status");
 const lowStatus = must<HTMLElement>("#low-status");
 const highDatHint = must<HTMLElement>("#high-dat-hint");
 const lowDatHint = must<HTMLElement>("#low-dat-hint");
+const resourcesHintElement = must<HTMLElement>("#resources-hint");
 const toImagesButton = must<HTMLButtonElement>("#to-images");
 const backToFiles = must<HTMLButtonElement>("#back-to-files");
 const highImagePathInput = must<HTMLInputElement>("#high-image-path");
@@ -107,6 +115,8 @@ const highImageStatus = must<HTMLElement>("#high-image-status");
 const lowImageStatus = must<HTMLElement>("#low-image-status");
 const highImageHint = must<HTMLElement>("#high-image-hint");
 const lowImageHint = must<HTMLElement>("#low-image-hint");
+const highImagePreview = must<HTMLElement>("#high-image-preview");
+const lowImagePreview = must<HTMLElement>("#low-image-preview");
 const applyButton = must<HTMLButtonElement>("#apply");
 const applyStatus = must<HTMLElement>("#apply-status");
 
@@ -157,6 +167,10 @@ function updateTargetHints() {
   lowDatHint.textContent = text(low);
   highImageHint.textContent = text(high);
   lowImageHint.textContent = text(low);
+
+  const resourcesHint = APPS[state.app].resourcesHint;
+  resourcesHintElement.textContent = resourcesHint;
+  resourcesHintElement.hidden = !resourcesHint;
 }
 
 function selectionKey(app = state.app, version = state.version): string {
@@ -339,6 +353,25 @@ function imagePathInput(slot: Slot): HTMLInputElement {
   return slot === "high" ? highImagePathInput : lowImagePathInput;
 }
 
+function imagePreviewBox(slot: Slot): HTMLElement {
+  return slot === "high" ? highImagePreview : lowImagePreview;
+}
+
+/** 预览卡里放后端带回来的小图；没有就退回占位提示。 */
+function showImagePreview(slot: Slot, source: string) {
+  const box = imagePreviewBox(slot);
+  const image = box.querySelector("img");
+  if (!image) return;
+
+  if (source) {
+    image.src = source;
+    box.classList.add("has-image");
+  } else {
+    image.removeAttribute("src");
+    box.classList.remove("has-image");
+  }
+}
+
 async function inspectImage(slot: Slot, path: string) {
   const dat = slot === "high" ? state.high : state.low;
   if (!dat) return;
@@ -357,6 +390,8 @@ async function inspectImage(slot: Slot, path: string) {
     if (slot === "high") state.highImage = info;
     else state.lowImage = info;
 
+    showImagePreview(slot, info.preview);
+
     const mode = info.converted
       ? `已转为索引色（${info.colors} 色）`
       : "索引色";
@@ -369,6 +404,7 @@ async function inspectImage(slot: Slot, path: string) {
   } catch (error) {
     if (slot === "high") state.highImage = null;
     else state.lowImage = null;
+    showImagePreview(slot, "");
     setImageStatus(slot, String(error), "error");
   }
 
@@ -398,10 +434,16 @@ function enterImages() {
   updateApplyButton();
 
   if (highImagePathInput.value) inspectImage("high", highImagePathInput.value);
-  else setImageStatus("high", "", "muted");
+  else {
+    setImageStatus("high", "", "muted");
+    showImagePreview("high", "");
+  }
 
   if (lowImagePathInput.value) inspectImage("low", lowImagePathInput.value);
-  else setImageStatus("low", "", "muted");
+  else {
+    setImageStatus("low", "", "muted");
+    showImagePreview("low", "");
+  }
 }
 
 function updateApplyButton() {

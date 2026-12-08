@@ -44,6 +44,8 @@ pub struct ImageInfo {
     pub limit_bytes: usize,
     pub colors: usize,
     pub converted: bool,
+    /// 预览卡用的小图（data URL），拿不到就留空，不影响正常校验。
+    pub preview: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -176,6 +178,7 @@ fn inspect_image_now(
 ) -> Result<ImageInfo, String> {
     let bytes = std::fs::read(&path).map_err(|error| format!("读取图片失败：{error}"))?;
     let prepared = image_prep::prepare(&bytes, width, height, max_bytes)?;
+    let preview = preview_data_url(&prepared.png);
 
     Ok(ImageInfo {
         path,
@@ -185,7 +188,59 @@ fn inspect_image_now(
         limit_bytes: max_bytes,
         colors: prepared.colors,
         converted: prepared.converted,
+        preview,
     })
+}
+
+/// 缩略成 560 以内的小图再给前端，别把整张成品图塞过 IPC。
+fn preview_data_url(png: &[u8]) -> String {
+    let Ok(image) = image::load_from_memory_with_format(png, image::ImageFormat::Png) else {
+        return String::new();
+    };
+
+    let thumbnail = image.thumbnail(560, 560);
+    let mut buffer = Vec::new();
+
+    if thumbnail
+        .write_to(
+            &mut std::io::Cursor::new(&mut buffer),
+            image::ImageFormat::Png,
+        )
+        .is_err()
+    {
+        return String::new();
+    }
+
+    format!("data:image/png;base64,{}", base64_encode(&buffer))
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+    let mut output = String::with_capacity(bytes.len().div_ceil(3) * 4);
+
+    for chunk in bytes.chunks(3) {
+        let first = chunk[0] as u32;
+        let second = *chunk.get(1).unwrap_or(&0) as u32;
+        let third = *chunk.get(2).unwrap_or(&0) as u32;
+        let combined = (first << 16) | (second << 8) | third;
+
+        output.push(TABLE[((combined >> 18) & 63) as usize] as char);
+        output.push(TABLE[((combined >> 12) & 63) as usize] as char);
+        output.push(if chunk.len() > 1 {
+            TABLE[((combined >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        output.push(if chunk.len() > 2 {
+            TABLE[(combined & 63) as usize] as char
+        } else {
+            '='
+        });
+    }
+
+    output
 }
 
 fn export_now(

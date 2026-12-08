@@ -11,7 +11,9 @@
   <body>
     <header id="titlebar" data-tauri-drag-region>
       <span class="titlebar-brand" data-tauri-drag-region>
-        <span class="titlebar-mark">M</span>
+        <span class="titlebar-mark">
+          <img src="/app-icon.png" alt="" />
+        </span>
         <span class="titlebar-title">Minagi SplashSwap</span>
       </span>
       <div class="titlebar-controls">
@@ -76,6 +78,8 @@
               </div>
               <p id="low-status" class="dat-status"></p>
             </div>
+
+            <p id="resources-hint" class="files-hint"></p>
           </div>
 
           <div class="wizard-actions">
@@ -87,31 +91,41 @@
 
       <section class="view" data-view="images" hidden>
         <div class="panel images-panel">
-          <div class="wizard-body">
+          <div class="wizard-body images-body">
             <h2 class="panel-title">载入成品图片</h2>
 
-            <div class="dat-field">
-              <div class="dat-title">
-                <span>High 图片</span>
-                <span id="high-image-hint" class="hint">1532 × 1032</span>
+            <div class="image-grid">
+              <div class="image-card">
+                <div class="image-preview" id="high-image-preview">
+                  <img alt="" draggable="false" />
+                  <span class="image-preview-hint">拖入或选择准备好的 PNG</span>
+                </div>
+                <div class="image-card-head">
+                  <span>High 图片</span>
+                  <span id="high-image-hint" class="hint">1532 × 1032</span>
+                </div>
+                <input id="high-image-path" class="image-path" readonly placeholder="拖入或选择准备好的 PNG" tabindex="-1" aria-hidden="true" />
+                <div class="image-card-foot">
+                  <p id="high-image-status" class="dat-status"></p>
+                  <button class="secondary" data-pick-image="high">浏览</button>
+                </div>
               </div>
-              <div class="dat-pick">
-                <input id="high-image-path" readonly placeholder="拖入或选择准备好的 PNG" />
-                <button class="secondary" data-pick-image="high">浏览</button>
-              </div>
-              <p id="high-image-status" class="dat-status"></p>
-            </div>
 
-            <div class="dat-field">
-              <div class="dat-title">
-                <span>Low 图片</span>
-                <span id="low-image-hint" class="hint">766 × 516</span>
+              <div class="image-card">
+                <div class="image-preview" id="low-image-preview">
+                  <img alt="" draggable="false" />
+                  <span class="image-preview-hint">拖入或选择准备好的 PNG</span>
+                </div>
+                <div class="image-card-head">
+                  <span>Low 图片</span>
+                  <span id="low-image-hint" class="hint">766 × 516</span>
+                </div>
+                <input id="low-image-path" class="image-path" readonly placeholder="拖入或选择准备好的 PNG" tabindex="-1" aria-hidden="true" />
+                <div class="image-card-foot">
+                  <p id="low-image-status" class="dat-status"></p>
+                  <button class="secondary" data-pick-image="low">浏览</button>
+                </div>
               </div>
-              <div class="dat-pick">
-                <input id="low-image-path" readonly placeholder="拖入或选择准备好的 PNG" />
-                <button class="secondary" data-pick-image="low">浏览</button>
-              </div>
-              <p id="low-image-status" class="dat-status"></p>
             </div>
           </div>
 
