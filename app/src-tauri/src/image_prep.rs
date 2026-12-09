@@ -4,7 +4,6 @@
 //! 真彩色、灰度或者太大的图才重新量化，色数从 256 往下试，直到塞进槽位。
 
 use image::{ImageFormat, load_from_memory_with_format};
-use imagequant::RGBA;
 
 use crate::psdat::{png_color_type, png_size};
 
@@ -68,54 +67,34 @@ fn quantize_and_encode(
     height: u32,
     max_colors: u32,
 ) -> Result<(Vec<u8>, usize), String> {
-    let pixels: Vec<RGBA> = rgba
-        .chunks_exact(4)
-        .map(|pixel| RGBA::new(pixel[0], pixel[1], pixel[2], pixel[3]))
-        .collect();
+    let image = quantizr::Image::new(rgba, width as usize, height as usize)
+        .map_err(|error| format!("准备量化数据失败：{error}"))?;
 
-    let mut context = imagequant::new();
-    context
-        .set_quality(60, 100)
-        .map_err(|error| format!("量化设置失败：{error}"))?;
-    context
-        .set_speed(4)
-        .map_err(|error| format!("量化速度设置失败：{error}"))?;
-    context
-        .set_max_colors(max_colors)
+    let mut options = quantizr::Options::default();
+    options
+        .set_max_colors(max_colors as i32)
         .map_err(|error| format!("设置色数失败：{error}"))?;
 
-    let mut image = context
-        .new_image(pixels, width as usize, height as usize, 0.0)
-        .map_err(|error| format!("量化失败：{error}"))?;
-
-    let mut result = match context.quantize(&mut image) {
-        Ok(result) => result,
-        Err(_) => {
-            // 已经接近索引色的图再量化时，严格的质量下限可能达不到。
-            // 放宽下限再来一次，宁可多一点点色差，也要先塞进槽位。
-            context
-                .set_quality(0, 100)
-                .map_err(|error| format!("量化设置失败：{error}"))?;
-            context
-                .quantize(&mut image)
-                .map_err(|error| format!("量化失败：{error}"))?
-        }
-    };
+    let mut result = quantizr::QuantizeResult::quantize(&image, &options);
     result
         .set_dithering_level(1.0)
         .map_err(|error| format!("设置抖动失败：{error}"))?;
 
-    let (palette, indices) = result
-        .remapped(&mut image)
+    let mut indices = vec![0u8; width as usize * height as usize];
+    result
+        .remap_image(&image, &mut indices)
         .map_err(|error| format!("生成索引失败：{error}"))?;
 
-    let png = encode_indexed(&palette, &indices, width, height)?;
+    let palette = result.get_palette();
+    let colors = &palette.entries[..palette.count as usize];
 
-    Ok((png, palette.len()))
+    let png = encode_indexed(colors, &indices, width, height)?;
+
+    Ok((png, colors.len()))
 }
 
 fn encode_indexed(
-    palette: &[RGBA],
+    palette: &[quantizr::Color],
     indices: &[u8],
     width: u32,
     height: u32,
@@ -152,4 +131,36 @@ fn encode_indexed(
 fn trim_alpha(alpha: &[u8]) -> Option<Vec<u8>> {
     let last = alpha.iter().rposition(|&value| value != 255)?;
     Some(alpha[..=last].to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::psdat::DatFile;
+    use std::path::Path;
+
+    /// 拿 2025 的真实素材走一遍完整流程，确认量化结果能塞进槽位。
+    /// 素材不在的时候跑不了，所以平时跳过。
+    #[test]
+    #[ignore = "需要素材目录，手动运行"]
+    fn 真实素材能放进槽位() {
+        let base = Path::new(r"Z:\Studio\Code\Minagi_SplashSwap");
+        let cases = [
+            ("DAT/2025/2025_old/Hi提取/PSIconsHighRes.dat", "DAT/2025/2025_new/2429.png", 1532, 1032),
+            ("DAT/2025/2025_old/Low提取/PSIconsLowRes.dat", "DAT/2025/2025_new/2624.png", 766, 516),
+        ];
+
+        for (dat_path, image_path, width, height) in cases {
+            let dat = DatFile::read(&base.join(dat_path)).unwrap();
+            let entry = dat.find_by_size(width, height).unwrap();
+            let bytes = std::fs::read(base.join(image_path)).unwrap();
+
+            let limit = entry.replacement_limit();
+            let prepared = prepare(&bytes, width, height, limit).unwrap();
+
+            assert!(prepared.converted, "{image_path} 应该经过了量化");
+            assert_eq!(png_color_type(&prepared.png), Some(3), "{image_path} 应该输出索引色");
+            assert!(prepared.png.len() <= limit, "{image_path} 超出了槽位");
+        }
+    }
 }

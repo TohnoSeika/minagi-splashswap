@@ -21,7 +21,7 @@ thiserror = "2"
 memchr = "2"
 
 image = { version = "0.25", default-features = false, features = ["png"] }
-imagequant = "4"
+quantizr = "1.4"
 png = "0.17"
 
 [profile.release]
