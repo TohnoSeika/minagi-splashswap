@@ -8,6 +8,20 @@ use serde::{Deserialize, Serialize};
 use crate::image_prep;
 use crate::psdat::{DatFile, Entry};
 
+/// 跟着成品一起放进导出文件夹的三语使用说明。
+const TUTORIAL_FILE_NAME: &str = "使用教程 (Tutorial) (チュートリアル).txt";
+
+const TUTORIAL_TEXT: &str = "\
+【中文】
+请关闭 Adobe Photoshop 后前往 Adobe Photoshop 安装文件夹中的 Resources 文件夹，然后备份其中的 PSIconsHighRes.dat 和 PSIconsLowRes.dat 到安全的地方备用，之后把这里生成的两个新 DAT 文件放到 Resources 文件夹里，重新打开 Adobe Photoshop 后即可看到新启动图。
+
+【English】
+Please close Adobe Photoshop, then open the Resources folder in the Adobe Photoshop installation folder and back up PSIconsHighRes.dat and PSIconsLowRes.dat to a safe place. After that, put the two new DAT files generated here into the Resources folder. Reopen Adobe Photoshop and you will see the new splash screen.
+
+【日本語】
+Adobe Photoshop を終了してから、Adobe Photoshop のインストールフォルダー内にある Resources フォルダーを開き、その中の PSIconsHighRes.dat と PSIconsLowRes.dat を安全な場所にバックアップしてください。その後、ここで生成された 2 つの新しい DAT ファイルを Resources フォルダーにコピーします。Adobe Photoshop を再度起動すると、新しいスプラッシュ画面が表示されます。
+";
+
 #[derive(Debug, Deserialize)]
 pub struct ExportSlot {
     pub dat: String,
@@ -268,6 +282,10 @@ fn export_now(
         .map_err(|error| format!("保存 High 副本失败：{error}"))?;
     std::fs::write(&low_dest, &low_dat)
         .map_err(|error| format!("保存 Low 副本失败：{error}"))?;
+
+    let tutorial_dest = folder.join(TUTORIAL_FILE_NAME);
+    std::fs::write(&tutorial_dest, TUTORIAL_TEXT)
+        .map_err(|error| format!("保存使用教程失败：{error}"))?;
 
     Ok(ExportInfo {
         folder_path: folder.display().to_string(),

@@ -39,6 +39,18 @@ const APPS: Record<string, AppConfig> = {
         high: { width: 1500, height: 1000, entry: 2432 },
         low: { width: 750, height: 500, entry: 2623 },
       },
+      "2022": {
+        high: { width: 1500, height: 1000, entry: 2398 },
+        low: { width: 750, height: 500, entry: 2589 },
+      },
+      "2021": {
+        high: { width: 1500, height: 1000, entry: 1921 },
+        low: { width: 750, height: 500, entry: 2114 },
+      },
+      "2020": {
+        high: { width: 1500, height: 1000, entry: 1903 },
+        low: { width: 750, height: 500, entry: 2095 },
+      },
     },
   },
 };
