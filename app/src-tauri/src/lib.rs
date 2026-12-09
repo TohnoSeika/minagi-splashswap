@@ -16,6 +16,7 @@ pub fn run() {
             commands::inspect_dat,
             commands::inspect_image,
             commands::export_dats,
+            commands::export_stock_pngs,
         ])
         .run(tauri::generate_context!())
         .expect("Minagi SplashSwap 启动失败");

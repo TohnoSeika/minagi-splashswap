@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use memchr::memmem;
 use serde::{Deserialize, Serialize};
 
 use crate::image_prep;
@@ -14,6 +15,9 @@ const TUTORIAL_FILE_NAME: &str = "使用教程 (Tutorial) (チュートリアル
 /// 导出文件夹里的两个子文件夹：in 存原始 dat 备份，out 存换好图的新 dat。
 const ORIGINAL_DIR_NAME: &str = "in";
 const OUTPUT_DIR_NAME: &str = "out";
+
+/// PNG 结尾的 IEND 块，修复被替换过的条目时接回尾巴用。
+const IEND_CHUNK: &[u8; 12] = b"\x00\x00\x00\x00IEND\xaeB`\x82";
 
 const TUTORIAL_TEXT: &str = "\
 【中文】
@@ -51,6 +55,29 @@ pub struct ExportSlot {
 pub struct ExportRequest {
     pub high: ExportSlot,
     pub low: ExportSlot,
+}
+
+/// 导出原始开屏图时只需要 dat 本身，不需要成品图。
+#[derive(Debug, Deserialize)]
+pub struct StockSlot {
+    pub dat: String,
+    pub width: u32,
+    pub height: u32,
+    pub entry: usize,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StockRequest {
+    pub high: StockSlot,
+    pub low: StockSlot,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StockInfo {
+    pub folder_path: String,
+    pub high_bytes: usize,
+    pub low_bytes: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -158,6 +185,19 @@ pub async fn export_dats(
     tauri::async_runtime::spawn_blocking(move || export_now(request, output_dir, folder_name))
         .await
         .map_err(|error| format!("后台任务失败：{error}"))?
+}
+
+#[tauri::command]
+pub async fn export_stock_pngs(
+    request: StockRequest,
+    output_dir: String,
+    folder_name: String,
+) -> Result<StockInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        export_stock_now(request, output_dir, folder_name)
+    })
+    .await
+    .map_err(|error| format!("后台任务失败：{error}"))?
 }
 
 /// 按版本参数里的条目编号取，再核对尺寸。尺寸重复的 dat 也不会拿错。
@@ -318,6 +358,64 @@ fn export_now(
         high_bytes: high_dat.len(),
         low_bytes: low_dat.len(),
     })
+}
+
+fn export_stock_now(
+    request: StockRequest,
+    output_dir: String,
+    folder_name: String,
+) -> Result<StockInfo, String> {
+    validate_folder_name(&folder_name)?;
+
+    let high_name = dat_file_name(&request.high.dat)?.with_extension("png");
+    let low_name = dat_file_name(&request.low.dat)?.with_extension("png");
+
+    if high_name == low_name {
+        return Err("两个 dat 的文件名一样，导出的 PNG 会撞名".to_string());
+    }
+
+    let high_png = extract_stock_png(&request.high)?;
+    let low_png = extract_stock_png(&request.low)?;
+
+    let folder = unique_folder(Path::new(&output_dir), &folder_name);
+    std::fs::create_dir(&folder).map_err(|error| format!("创建保存文件夹失败：{error}"))?;
+
+    std::fs::write(folder.join(&high_name), &high_png)
+        .map_err(|error| format!("保存 High 原始图失败：{error}"))?;
+    std::fs::write(folder.join(&low_name), &low_png)
+        .map_err(|error| format!("保存 Low 原始图失败：{error}"))?;
+
+    Ok(StockInfo {
+        folder_path: folder.display().to_string(),
+        high_bytes: high_png.len(),
+        low_bytes: low_png.len(),
+    })
+}
+
+/// 从 dat 条目里取原始开屏图。原版 dat 的条目本身就是完整 PNG；
+/// 如果条目被替换过，就切掉 moeen 的标记和补零，再把 IEND 接回去。
+fn extract_stock_png(slot: &StockSlot) -> Result<Vec<u8>, String> {
+    let dat = DatFile::read(Path::new(&slot.dat)).map_err(|error| error.to_string())?;
+    let entry = find_entry(&dat, slot.entry, slot.width, slot.height)?;
+    let raw = dat.entry_bytes(entry);
+
+    if image::load_from_memory_with_format(raw, image::ImageFormat::Png).is_ok() {
+        return Ok(raw.to_vec());
+    }
+
+    let marker = memmem::find(raw, &crate::psdat::ENTRY_END_MARKER)
+        .ok_or("条目里找不到完整的 PNG，无法导出")?;
+    let keep = marker
+        .checked_sub(4)
+        .ok_or("条目里找不到完整的 PNG，无法导出")?;
+
+    let mut png = raw[..keep].to_vec();
+    png.extend_from_slice(IEND_CHUNK);
+
+    image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+        .map_err(|_| "条目里找不到完整的 PNG，无法导出")?;
+
+    Ok(png)
 }
 
 fn validate_folder_name(name: &str) -> Result<(), String> {

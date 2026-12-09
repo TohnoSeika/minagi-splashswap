@@ -102,6 +102,8 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "image.indexedPlain": "索引色",
     "image.loaded": "{width}×{height} · {mode} · {bytes} / 槽位 {limit}",
     "resources.photoshop": "资源文件位于 Photoshop 安装文件夹的 Resources 文件夹内",
+    "dat.exportStock": "导出原始开屏图",
+    "state.stockExported": "原始开屏图已保存到\n{folder}",
   },
   "zh-TW": {
     "start.title": "準備開始",
@@ -142,6 +144,8 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "image.indexedPlain": "索引色",
     "image.loaded": "{width}×{height} · {mode} · {bytes} / 槽位 {limit}",
     "resources.photoshop": "資源檔案位於 Photoshop 安裝資料夾的 Resources 資料夾內",
+    "dat.exportStock": "匯出原始開屏圖",
+    "state.stockExported": "原始開屏圖已儲存到\n{folder}",
   },
   en: {
     "start.title": "Get started",
@@ -183,6 +187,8 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "image.loaded": "{width}×{height} · {mode} · {bytes} / slot {limit}",
     "resources.photoshop":
       "Resource files are in the Resources folder of the Photoshop installation directory",
+    "dat.exportStock": "Export original splash",
+    "state.stockExported": "Original splash images saved to\n{folder}",
   },
   ja: {
     "start.title": "はじめに",
@@ -224,6 +230,8 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "image.loaded": "{width}×{height} · {mode} · {bytes} / スロット {limit}",
     "resources.photoshop":
       "リソースファイルは Photoshop のインストールフォルダー内の Resources にあります",
+    "dat.exportStock": "元のスプラッシュを書き出す",
+    "state.stockExported": "元のスプラッシュ画像を保存しました\n{folder}",
   },
 };
 
@@ -280,6 +288,12 @@ type ExportInfo = {
   lowBytes: number;
 };
 
+type StockInfo = {
+  folderPath: string;
+  highBytes: number;
+  lowBytes: number;
+};
+
 type Persisted = {
   highPath: string;
   lowPath: string;
@@ -325,6 +339,8 @@ const lowStatus = must<HTMLElement>("#low-status");
 const highDatHint = must<HTMLElement>("#high-dat-hint");
 const lowDatHint = must<HTMLElement>("#low-dat-hint");
 const resourcesHintElement = must<HTMLElement>("#resources-hint");
+const exportStockButton = must<HTMLButtonElement>("#export-stock");
+const stockStatus = must<HTMLElement>("#stock-status");
 const toImagesButton = must<HTMLButtonElement>("#to-images");
 const backToFiles = must<HTMLButtonElement>("#back-to-files");
 const highImagePathInput = must<HTMLInputElement>("#high-image-path");
@@ -590,6 +606,63 @@ function updateImagesButton() {
   toImagesButton.disabled = !(slotUsable("high") && slotUsable("low"));
 }
 
+/* ---------- 导出原始开屏图 ---------- */
+
+let stockBusy = false;
+
+function updateStockButton() {
+  exportStockButton.disabled = stockBusy || !(state.high && state.low);
+}
+
+function setStockStatus(text: string, kind: "ok" | "error" | "muted") {
+  stockStatus.textContent = text;
+  stockStatus.className = `status stock-status ${kind}`;
+}
+
+async function exportStockPngs() {
+  if (!state.high || !state.low) return;
+
+  stockBusy = true;
+  updateStockButton();
+  setStockStatus(t("state.preparing"), "muted");
+
+  try {
+    const outputDir = await invoke<string | null>("pick_output_folder");
+    if (!outputDir) {
+      setStockStatus("", "muted");
+      return;
+    }
+
+    const folderName = `${shortAppName()}_${state.version}_${folderTimestamp()}`;
+
+    const info = await invoke<StockInfo>("export_stock_pngs", {
+      request: {
+        high: {
+          dat: state.high.path,
+          width: targetOf("high").width,
+          height: targetOf("high").height,
+          entry: targetOf("high").entry,
+        },
+        low: {
+          dat: state.low.path,
+          width: targetOf("low").width,
+          height: targetOf("low").height,
+          entry: targetOf("low").entry,
+        },
+      },
+      outputDir,
+      folderName,
+    });
+
+    setStockStatus(t("state.stockExported", { folder: info.folderPath }), "ok");
+  } catch (error) {
+    setStockStatus(String(error), "error");
+  } finally {
+    stockBusy = false;
+    updateStockButton();
+  }
+}
+
 async function inspectSlot(slot: Slot, path: string) {
   const target = targetOf(slot);
   setStatus(slot, t("state.checking"), "muted");
@@ -613,6 +686,7 @@ async function inspectSlot(slot: Slot, path: string) {
   }
 
   updateImagesButton();
+  updateStockButton();
 }
 
 async function pickDat(slot: Slot) {
@@ -639,6 +713,8 @@ function enterFiles() {
 
   if (lowPathInput.value) inspectSlot("low", lowPathInput.value);
   else setStatus("low", "", "muted");
+
+  updateStockButton();
 }
 
 /* ---------- 成品图片窗口 ---------- */
@@ -917,6 +993,7 @@ function bind() {
     state.low = null;
     state.highImage = null;
     state.lowImage = null;
+    updateStockButton();
 
     enterFiles();
   });
@@ -980,6 +1057,7 @@ function bind() {
   });
 
   applyButton.addEventListener("click", exportDats);
+  exportStockButton.addEventListener("click", exportStockPngs);
   bindFileDrop();
 }
 

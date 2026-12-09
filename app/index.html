@@ -65,33 +65,39 @@
       <section class="view" data-view="files" hidden>
         <div class="panel files-panel">
           <div class="wizard-body">
-            <h2 class="panel-title" data-i18n="dat.title">载入资源文件</h2>
+            <div class="files-fields">
+              <h2 class="panel-title" data-i18n="dat.title">载入资源文件</h2>
 
-            <div class="dat-field">
-              <div class="dat-title">
-                <span>PSIconsHighRes.dat</span>
-                <span id="high-dat-hint" class="hint">1532 × 1032</span>
+              <div class="dat-field">
+                <div class="dat-title">
+                  <span>PSIconsHighRes.dat</span>
+                  <span id="high-dat-hint" class="hint">1532 × 1032</span>
+                </div>
+                <div class="dat-pick">
+                  <input id="high-path" readonly placeholder="拖入或选择 .dat 文件" data-i18n-placeholder="dat.placeholder" />
+                  <button class="secondary" data-pick="high" data-i18n="common.browse">浏览</button>
+                </div>
+                <p id="high-status" class="dat-status"></p>
               </div>
-              <div class="dat-pick">
-                <input id="high-path" readonly placeholder="拖入或选择 .dat 文件" data-i18n-placeholder="dat.placeholder" />
-                <button class="secondary" data-pick="high" data-i18n="common.browse">浏览</button>
+
+              <div class="dat-field">
+                <div class="dat-title">
+                  <span>PSIconsLowRes.dat</span>
+                  <span id="low-dat-hint" class="hint">766 × 516</span>
+                </div>
+                <div class="dat-pick">
+                  <input id="low-path" readonly placeholder="拖入或选择 .dat 文件" data-i18n-placeholder="dat.placeholder" />
+                  <button class="secondary" data-pick="low" data-i18n="common.browse">浏览</button>
+                </div>
+                <p id="low-status" class="dat-status"></p>
               </div>
-              <p id="high-status" class="dat-status"></p>
             </div>
 
-            <div class="dat-field">
-              <div class="dat-title">
-                <span>PSIconsLowRes.dat</span>
-                <span id="low-dat-hint" class="hint">766 × 516</span>
-              </div>
-              <div class="dat-pick">
-                <input id="low-path" readonly placeholder="拖入或选择 .dat 文件" data-i18n-placeholder="dat.placeholder" />
-                <button class="secondary" data-pick="low" data-i18n="common.browse">浏览</button>
-              </div>
-              <p id="low-status" class="dat-status"></p>
+            <div class="files-hint-row">
+              <p id="resources-hint" class="files-hint"></p>
+              <button id="export-stock" class="secondary" disabled data-i18n="dat.exportStock">导出原始开屏图</button>
             </div>
-
-            <p id="resources-hint" class="files-hint"></p>
+            <p id="stock-status" class="status stock-status"></p>
           </div>
 
           <div class="wizard-actions">

@@ -106,6 +106,11 @@ impl DatFile {
         self.entries.get(index.checked_sub(1)?)
     }
 
+    /// 条目在 dat 里的原始字节，导出原始开屏图时用。
+    pub fn entry_bytes(&self, entry: &Entry) -> &[u8] {
+        &self.bytes[entry.offset..entry.offset + entry.length]
+    }
+
     /// 按 moeen 工具的做法把条目原地换掉：文件长度不变，空出来的地方补零。
     pub fn replace(&self, entry: &Entry, new_png: &[u8]) -> Result<Vec<u8>, DatError> {
         validate_replacement(new_png, entry)?;

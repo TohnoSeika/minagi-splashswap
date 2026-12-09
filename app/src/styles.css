@@ -524,9 +524,14 @@ button {
   transition: border-color 180ms var(--ease), background 180ms var(--ease);
 }
 
-.secondary:hover {
+.secondary:hover:not(:disabled) {
   border-color: #e9b7c6;
   background: var(--accent-soft);
+}
+
+.secondary:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* ---------- 文件与图片窗口 ---------- */
@@ -712,21 +717,56 @@ button {
   font-size: 12px;
 }
 
+/* 资源区、提示行的上下留白均分，提示正好落在两段之间。 */
 .files-panel .wizard-body {
   position: relative;
+  justify-content: space-evenly;
+  gap: 0;
 }
 
-/* 这句提示浮在资源区底部和按钮之间的空白里，不把上面的内容顶高。 */
+.files-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+/* 提示和「导出原始开屏图」排成一行，窄了自动换行。 */
+.files-hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+}
+
 .files-hint {
-  position: absolute;
-  right: 0;
-  bottom: 16px;
-  left: 0;
   margin: 0;
   text-align: center;
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--text-soft);
+}
+
+.files-hint-row .secondary {
+  padding: 5px 12px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* 导出结果浮在提示行下方，出现或消失都不挤动布局。 */
+.stock-status {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  white-space: pre-line;
+  text-align: center;
+  pointer-events: none;
+}
+
+.stock-status:empty {
+  display: none;
 }
 
 .hint {
