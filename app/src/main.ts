@@ -972,6 +972,11 @@ function bindFileDrop() {
 
 /* ---------- 事件 ---------- */
 
+/** 右键菜单在成品界面里没有用武之地，整扇窗都关掉。 */
+function bindNoContextMenu() {
+  document.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+
 function bind() {
   const appWindow = getCurrentWindow();
   must<HTMLButtonElement>("#btn-minimize").addEventListener("click", () => appWindow.minimize());
@@ -1058,6 +1063,7 @@ function bind() {
 
   applyButton.addEventListener("click", exportDats);
   exportStockButton.addEventListener("click", exportStockPngs);
+  bindNoContextMenu();
   bindFileDrop();
 }
 
