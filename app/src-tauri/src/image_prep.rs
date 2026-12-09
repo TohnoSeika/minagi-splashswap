@@ -88,9 +88,19 @@ fn quantize_and_encode(
         .new_image(pixels, width as usize, height as usize, 0.0)
         .map_err(|error| format!("量化失败：{error}"))?;
 
-    let mut result = context
-        .quantize(&mut image)
-        .map_err(|error| format!("量化失败：{error}"))?;
+    let mut result = match context.quantize(&mut image) {
+        Ok(result) => result,
+        Err(_) => {
+            // 已经接近索引色的图再量化时，严格的质量下限可能达不到。
+            // 放宽下限再来一次，宁可多一点点色差，也要先塞进槽位。
+            context
+                .set_quality(0, 100)
+                .map_err(|error| format!("量化设置失败：{error}"))?;
+            context
+                .quantize(&mut image)
+                .map_err(|error| format!("量化失败：{error}"))?
+        }
+    };
     result
         .set_dithering_level(1.0)
         .map_err(|error| format!("设置抖动失败：{error}"))?;

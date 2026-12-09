@@ -18,6 +18,14 @@ const APPS: Record<string, AppConfig> = {
     label: "Adobe Photoshop",
     resourcesHint: "资源文件位于 Photoshop 安装文件夹的 Resources 文件夹内",
     versions: {
+      "2027": {
+        high: { width: 1532, height: 1032, entry: 1154 },
+        low: { width: 766, height: 516, entry: 1271 },
+      },
+      "2026": {
+        high: { width: 1532, height: 1032, entry: 1138 },
+        low: { width: 766, height: 516, entry: 1253 },
+      },
       "2025": {
         high: { width: 1532, height: 1032, entry: 2429 },
         low: { width: 766, height: 516, entry: 2624 },
