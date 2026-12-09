@@ -116,6 +116,28 @@ body {
   background: #fbe7e7;
 }
 
+.titlebar-controls {
+  align-items: center;
+}
+
+.titlebar-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.titlebar-btn.settings-btn,
+.titlebar-btn.settings-btn:hover,
+.titlebar-btn.settings-btn.is-active {
+  background: transparent;
+}
+
+.titlebar-divider {
+  width: 1px;
+  height: 12px;
+  margin: 0 3px;
+  background: var(--line);
+}
+
 /* ---------- 视图容器与步骤条 ---------- */
 
 #app {
@@ -169,6 +191,192 @@ body {
 
 .images-panel {
   position: relative;
+}
+
+/* ---------- 设置页 ---------- */
+
+/* 下方看着更重，所有页面统一把上方收紧，视觉上才平衡 */
+.view {
+  margin-top: -15px;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 30px 36px 34px;
+}
+
+.settings-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.back-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  color: var(--text-soft);
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  transition:
+    color 180ms var(--ease),
+    background 180ms var(--ease),
+    border-color 180ms var(--ease);
+}
+
+.back-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.back-button:hover {
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  border-color: #e9b7c6;
+}
+
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 18px;
+}
+
+.settings-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+
+.settings-card-text h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.settings-card-text p {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.settings-control {
+  flex: none;
+}
+
+.settings-control select {
+  min-width: 150px;
+}
+
+.theme-seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.theme-seg button {
+  height: 30px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-soft);
+  background: transparent;
+  transition:
+    color 180ms var(--ease),
+    background 180ms var(--ease);
+}
+
+.theme-seg button:hover {
+  color: var(--text);
+}
+
+.theme-seg button[aria-pressed="true"] {
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+}
+
+.about-card {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 10px 14px;
+}
+
+.about-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.about-icon {
+  font-size: 16px;
+  color: var(--accent);
+}
+
+.about-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--text);
+}
+
+.about-ver {
+  font-size: 11px;
+  color: var(--text-soft);
+}
+
+.about-line {
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: var(--text-soft);
+}
+
+.about-line a {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 180ms var(--ease);
+}
+
+.about-line a:hover {
+  color: var(--accent-deep);
+}
+
+.about-note {
+  margin-top: 6px;
+}
+
+.github-icon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 4px;
+  vertical-align: middle;
+  background-color: var(--text-soft);
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z'/%3E%3C/svg%3E");
+  mask-size: contain;
+  mask-repeat: no-repeat;
 }
 
 /* 状态浮在操作栏上方，不占布局，第三页和第二页的落点才会一致。 */
@@ -312,7 +520,7 @@ button {
   padding: 9px 16px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   transition: border-color 180ms var(--ease), background 180ms var(--ease);
 }
 
@@ -408,7 +616,7 @@ button {
 
 .image-card:hover {
   border-color: #e9b7c6;
-  background: #fff;
+  background: var(--surface);
 }
 
 .image-card.drop-target {
@@ -554,4 +762,53 @@ button {
   border-radius: 999px;
   background-clip: content-box;
   background-color: #e7d6cf;
+}
+
+/* ---------- 暗色覆盖：只改随明暗变的 token 和几处硬编码 ---------- */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #201c20;
+  --surface: #282428;
+  --surface-soft: #2a2529;
+  --text: #e8e2e6;
+  --text-soft: #a8a0a6;
+  --line: #383238;
+  --accent: #d87c93;
+  --accent-deep: #f0a6b8;
+  --accent-soft: #3a2c31;
+  --success: #8cc9a5;
+  --danger: #e08c84;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="dark"] body {
+  background:
+    radial-gradient(720px 480px at 8% -6%, #2c2228 0%, transparent 60%),
+    radial-gradient(620px 420px at 110% 4%, #2b2420 0%, transparent 55%),
+    var(--bg);
+}
+
+:root[data-theme="dark"] select:focus,
+:root[data-theme="dark"] input:focus {
+  background-color: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(216, 124, 147, 0.18);
+}
+
+:root[data-theme="dark"] .titlebar-btn.close:hover {
+  background: #4a2a2c;
+  color: #f2b7b3;
+}
+
+:root[data-theme="dark"] .image-preview {
+  background-color: #2a2529;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.05) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.05) 75%);
+}
+
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background-color: #4a4044;
 }

@@ -3,20 +3,21 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { openUrl } from "@tauri-apps/plugin-opener";
 
 type Target = { width: number; height: number; entry: number };
 type Version = { high: Target; low: Target };
 type AppConfig = {
   label: string;
-  /** 资源文件的位置说明，按分类各不相同；留空就不显示。 */
-  resourcesHint: string;
+  /** 资源位置的提示文案 key，按分类各不相同；留空就不显示。 */
+  resourcesHintKey: string;
   versions: Record<string, Version>;
 };
 
 const APPS: Record<string, AppConfig> = {
   photoshop: {
     label: "Adobe Photoshop",
-    resourcesHint: "资源文件位于 Photoshop 安装文件夹的 Resources 文件夹内",
+    resourcesHintKey: "resources.photoshop",
     versions: {
       "2027": {
         high: { width: 1532, height: 1032, entry: 1154 },
@@ -41,6 +42,203 @@ const APPS: Record<string, AppConfig> = {
     },
   },
 };
+
+/* ---------- 界面语言 ---------- */
+
+type Language = "zh-CN" | "zh-TW" | "en" | "ja";
+
+const LANGUAGES: Language[] = ["zh-CN", "zh-TW", "en", "ja"];
+const LANGUAGE_KEY = "splashswap.language";
+
+const MESSAGES: Record<Language, Record<string, string>> = {
+  "zh-CN": {
+    "start.title": "准备开始",
+    "start.software": "软件",
+    "start.version": "版本",
+    "common.next": "下一步",
+    "common.prev": "上一步",
+    "common.browse": "浏览",
+    "dat.title": "载入资源文件",
+    "dat.placeholder": "拖入或选择 .dat 文件",
+    "images.title": "载入成品图片",
+    "images.high": "High 图片",
+    "images.low": "Low 图片",
+    "images.placeholder": "拖入或选择准备好的 PNG",
+    "images.generate": "生成文件",
+    "settings.title": "设置",
+    "settings.back": "返回",
+    "settings.open": "设置",
+    "settings.minimize": "最小化",
+    "settings.close": "关闭",
+    "settings.language": "界面语言",
+    "settings.languageHint": "切换后立即生效，下次打开也会记住。",
+    "settings.theme": "外观",
+    "settings.themeHint": "选择界面亮色或暗色。",
+    "settings.themeLight": "亮色",
+    "settings.themeDark": "暗色",
+    "about.name": "Minagi SplashSwap",
+    "about.developer": "Developed by",
+    "about.line2": "im minagi, im everywhere",
+    "about.note": "本软件为免费软件，不会收取任何费用",
+    "state.checking": "正在检查…",
+    "state.datLoaded": "条目 #{entry} · {width}×{height} · 槽位 {slot}",
+    "state.preparing": "正在准备…",
+    "state.exported": "新的 DAT 文件已保存在\n{folder}\n（High {high} / Low {low}）",
+    "state.needDat": "需要 .dat 文件",
+    "state.needPng": "需要 .png 文件",
+    "image.indexed": "已转为索引色（{colors} 色）",
+    "image.indexedPlain": "索引色",
+    "image.loaded": "{width}×{height} · {mode} · {bytes} / 槽位 {limit}",
+    "resources.photoshop": "资源文件位于 Photoshop 安装文件夹的 Resources 文件夹内",
+  },
+  "zh-TW": {
+    "start.title": "準備開始",
+    "start.software": "軟體",
+    "start.version": "版本",
+    "common.next": "下一步",
+    "common.prev": "上一步",
+    "common.browse": "瀏覽",
+    "dat.title": "載入資源檔案",
+    "dat.placeholder": "拖入或選擇 .dat 檔案",
+    "images.title": "載入成品圖片",
+    "images.high": "High 圖片",
+    "images.low": "Low 圖片",
+    "images.placeholder": "拖入或選擇準備好的 PNG",
+    "images.generate": "生成檔案",
+    "settings.title": "設定",
+    "settings.back": "返回",
+    "settings.open": "設定",
+    "settings.minimize": "最小化",
+    "settings.close": "關閉",
+    "settings.language": "介面語言",
+    "settings.languageHint": "切換後立即生效，下次開啟也會記住。",
+    "settings.theme": "外觀",
+    "settings.themeHint": "選擇介面亮色或暗色。",
+    "settings.themeLight": "亮色",
+    "settings.themeDark": "暗色",
+    "about.name": "Minagi SplashSwap",
+    "about.developer": "Developed by",
+    "about.line2": "im minagi, im everywhere",
+    "about.note": "本軟體為免費軟體，不會收取任何費用",
+    "state.checking": "正在檢查…",
+    "state.datLoaded": "條目 #{entry} · {width}×{height} · 槽位 {slot}",
+    "state.preparing": "正在準備…",
+    "state.exported": "新的 DAT 檔案已儲存在\n{folder}\n（High {high} / Low {low}）",
+    "state.needDat": "需要 .dat 檔案",
+    "state.needPng": "需要 .png 檔案",
+    "image.indexed": "已轉為索引色（{colors} 色）",
+    "image.indexedPlain": "索引色",
+    "image.loaded": "{width}×{height} · {mode} · {bytes} / 槽位 {limit}",
+    "resources.photoshop": "資源檔案位於 Photoshop 安裝資料夾的 Resources 資料夾內",
+  },
+  en: {
+    "start.title": "Get started",
+    "start.software": "Software",
+    "start.version": "Version",
+    "common.next": "Next",
+    "common.prev": "Back",
+    "common.browse": "Browse",
+    "dat.title": "Load resource files",
+    "dat.placeholder": "Drop or choose a .dat file",
+    "images.title": "Load finished images",
+    "images.high": "High image",
+    "images.low": "Low image",
+    "images.placeholder": "Drop or choose a prepared PNG",
+    "images.generate": "Generate files",
+    "settings.title": "Settings",
+    "settings.back": "Back",
+    "settings.open": "Settings",
+    "settings.minimize": "Minimize",
+    "settings.close": "Close",
+    "settings.language": "Interface language",
+    "settings.languageHint": "Takes effect immediately and will be remembered next time.",
+    "settings.theme": "Appearance",
+    "settings.themeHint": "Choose a light or dark interface.",
+    "settings.themeLight": "Light",
+    "settings.themeDark": "Dark",
+    "about.name": "Minagi SplashSwap",
+    "about.developer": "Developed by",
+    "about.line2": "im minagi, im everywhere",
+    "about.note": "This software is free and will never charge any fees",
+    "state.checking": "Checking…",
+    "state.datLoaded": "Entry #{entry} · {width}×{height} · Slot {slot}",
+    "state.preparing": "Preparing…",
+    "state.exported": "New DAT files saved to\n{folder}\n(High {high} / Low {low})",
+    "state.needDat": "A .dat file is required",
+    "state.needPng": "A .png file is required",
+    "image.indexed": "Converted to indexed color ({colors} colors)",
+    "image.indexedPlain": "Indexed color",
+    "image.loaded": "{width}×{height} · {mode} · {bytes} / slot {limit}",
+    "resources.photoshop":
+      "Resource files are in the Resources folder of the Photoshop installation directory",
+  },
+  ja: {
+    "start.title": "はじめに",
+    "start.software": "ソフトウェア",
+    "start.version": "バージョン",
+    "common.next": "次へ",
+    "common.prev": "戻る",
+    "common.browse": "参照",
+    "dat.title": "リソースファイルを読み込む",
+    "dat.placeholder": ".dat ファイルをドロップまたは選択",
+    "images.title": "完成画像を読み込む",
+    "images.high": "High 画像",
+    "images.low": "Low 画像",
+    "images.placeholder": "準備した PNG をドロップまたは選択",
+    "images.generate": "ファイルを生成",
+    "settings.title": "設定",
+    "settings.back": "戻る",
+    "settings.open": "設定",
+    "settings.minimize": "最小化",
+    "settings.close": "閉じる",
+    "settings.language": "表示言語",
+    "settings.languageHint": "変更はすぐに反映され、次回起動時も記憶されます。",
+    "settings.theme": "外観",
+    "settings.themeHint": "ライトまたはダークの外観を選択します。",
+    "settings.themeLight": "ライト",
+    "settings.themeDark": "ダーク",
+    "about.name": "Minagi SplashSwap",
+    "about.developer": "Developed by",
+    "about.line2": "im minagi, im everywhere",
+    "about.note": "このソフトウェアは無料です。料金を請求することは一切ありません",
+    "state.checking": "確認中…",
+    "state.datLoaded": "エントリ #{entry} · {width}×{height} · スロット {slot}",
+    "state.preparing": "準備中…",
+    "state.exported": "新しい DAT ファイルを保存しました\n{folder}\n（High {high} / Low {low}）",
+    "state.needDat": ".dat ファイルが必要です",
+    "state.needPng": ".png ファイルが必要です",
+    "image.indexed": "インデックスカラーに変換（{colors} 色）",
+    "image.indexedPlain": "インデックスカラー",
+    "image.loaded": "{width}×{height} · {mode} · {bytes} / スロット {limit}",
+    "resources.photoshop":
+      "リソースファイルは Photoshop のインストールフォルダー内の Resources にあります",
+  },
+};
+
+function detectLanguage(): Language {
+  try {
+    const saved = localStorage.getItem(LANGUAGE_KEY) as Language | null;
+    if (saved && LANGUAGES.includes(saved)) {
+      return saved;
+    }
+  } catch {
+    // 读不到就用默认。
+  }
+
+  // WebView 报的系统语言不太可靠，首次打开先给简体。
+  return "zh-CN";
+}
+
+let language: Language = detectLanguage();
+
+function t(key: string, params?: Record<string, string | number>): string {
+  const template = MESSAGES[language][key] ?? MESSAGES["zh-CN"][key] ?? key;
+  if (!params) return template;
+
+  return template.replace(/\{(\w+)\}/g, (_, name: string) =>
+    params[name] === undefined ? `{${name}}` : String(params[name]),
+  );
+}
 
 type Slot = "high" | "low";
 
@@ -127,6 +325,10 @@ const highImagePreview = must<HTMLElement>("#high-image-preview");
 const lowImagePreview = must<HTMLElement>("#low-image-preview");
 const applyButton = must<HTMLButtonElement>("#apply");
 const applyStatus = must<HTMLElement>("#apply-status");
+const openSettings = must<HTMLButtonElement>("#open-settings");
+const backFromSettings = must<HTMLButtonElement>("#back-from-settings");
+const languageSelect = must<HTMLSelectElement>("#language-select");
+const themeButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-theme-choice]")];
 
 /* ---------- 小工具 ---------- */
 
@@ -136,10 +338,15 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
+let currentView = "start";
+let settingsReturnView = "start";
+
 function show(name: string) {
+  currentView = name;
   views.forEach((view) => {
     view.hidden = view.dataset.view !== name;
   });
+  openSettings.classList.toggle("is-active", name === "settings");
 }
 
 function targetOf(slot: Slot): Target {
@@ -176,9 +383,88 @@ function updateTargetHints() {
   highImageHint.textContent = text(high);
   lowImageHint.textContent = text(low);
 
-  const resourcesHint = APPS[state.app].resourcesHint;
+  const hintKey = APPS[state.app].resourcesHintKey;
+  const resourcesHint = hintKey ? t(hintKey) : "";
   resourcesHintElement.textContent = resourcesHint;
   resourcesHintElement.hidden = !resourcesHint;
+}
+
+function datStatusText(info: DatInfo): string {
+  return t("state.datLoaded", {
+    entry: info.entryIndex,
+    width: info.width,
+    height: info.height,
+    slot: formatBytes(info.slotBytes),
+  });
+}
+
+function imageStatusText(info: ImageInfo): string {
+  const mode = info.converted
+    ? t("image.indexed", { colors: info.colors })
+    : t("image.indexedPlain");
+
+  return t("image.loaded", {
+    width: info.width,
+    height: info.height,
+    mode,
+    bytes: formatBytes(info.bytes),
+    limit: formatBytes(info.limitBytes),
+  });
+}
+
+function refreshStatusTexts() {
+  if (state.high) setStatus("high", datStatusText(state.high), "ok");
+  if (state.low) setStatus("low", datStatusText(state.low), "ok");
+  if (state.highImage) setImageStatus("high", imageStatusText(state.highImage), "ok");
+  if (state.lowImage) setImageStatus("low", imageStatusText(state.lowImage), "ok");
+}
+
+function applyLanguage() {
+  document.documentElement.lang = language;
+
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((element) => {
+    element.textContent = t(element.dataset.i18n ?? "");
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach((element) => {
+    const text = t(element.dataset.i18nTitle ?? "");
+    element.title = text;
+    element.setAttribute("aria-label", text);
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-i18n-placeholder]").forEach((element) => {
+    element.placeholder = t(element.dataset.i18nPlaceholder ?? "");
+  });
+
+  updateTargetHints();
+  refreshStatusTexts();
+  languageSelect.value = language;
+}
+
+/* ---------- 亮色 / 暗色 ---------- */
+
+type Theme = "light" | "dark";
+
+const THEME_KEY = "splashswap.theme";
+
+function detectTheme(): Theme {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    // 读不到就用亮色。
+  }
+  return "light";
+}
+
+let theme: Theme = detectTheme();
+
+function applyTheme(value: Theme) {
+  theme = value;
+  document.documentElement.dataset.theme = value;
+  themeButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.themeChoice === value));
+  });
 }
 
 function selectionKey(app = state.app, version = state.version): string {
@@ -294,7 +580,7 @@ function updateImagesButton() {
 
 async function inspectSlot(slot: Slot, path: string) {
   const target = targetOf(slot);
-  setStatus(slot, "正在检查…", "muted");
+  setStatus(slot, t("state.checking"), "muted");
 
   try {
     const info = await invoke<DatInfo>("inspect_dat", {
@@ -307,13 +593,7 @@ async function inspectSlot(slot: Slot, path: string) {
     if (slot === "high") state.high = info;
     else state.low = info;
 
-    const parts = [
-      `条目 #${info.entryIndex}`,
-      `${info.width}×${info.height}`,
-      `槽位 ${formatBytes(info.slotBytes)}`,
-    ];
-
-    setStatus(slot, parts.join(" · "), "ok");
+    setStatus(slot, datStatusText(info), "ok");
   } catch (error) {
     if (slot === "high") state.high = null;
     else state.low = null;
@@ -385,7 +665,7 @@ async function inspectImage(slot: Slot, path: string) {
   if (!dat) return;
 
   const target = targetOf(slot);
-  setImageStatus(slot, "正在检查…", "muted");
+  setImageStatus(slot, t("state.checking"), "muted");
 
   try {
     const info = await invoke<ImageInfo>("inspect_image", {
@@ -400,15 +680,7 @@ async function inspectImage(slot: Slot, path: string) {
 
     showImagePreview(slot, info.preview);
 
-    const mode = info.converted
-      ? `已转为索引色（${info.colors} 色）`
-      : "索引色";
-
-    setImageStatus(
-      slot,
-      `${info.width}×${info.height} · ${mode} · ${formatBytes(info.bytes)} / 槽位 ${formatBytes(info.limitBytes)}`,
-      "ok",
-    );
+    setImageStatus(slot, imageStatusText(info), "ok");
   } catch (error) {
     if (slot === "high") state.highImage = null;
     else state.lowImage = null;
@@ -470,7 +742,7 @@ async function exportDats() {
 
   state.busy = true;
   updateApplyButton();
-  setApplyStatus("正在准备…", "muted");
+  setApplyStatus(t("state.preparing"), "muted");
 
   try {
     const outputDir = await invoke<string | null>("pick_output_folder");
@@ -503,7 +775,11 @@ async function exportDats() {
     });
 
     setApplyStatus(
-      `新的DAT文件已保存在\n${info.folderPath}\n（High ${formatBytes(info.highBytes)}/Low ${formatBytes(info.lowBytes)}）`,
+      t("state.exported", {
+        folder: info.folderPath,
+        high: formatBytes(info.highBytes),
+        low: formatBytes(info.lowBytes),
+      }),
       "ok",
     );
   } catch (error) {
@@ -546,7 +822,7 @@ function highlightDropTarget(target: DropTarget | null) {
 async function acceptDrop(target: DropTarget, path: string) {
   if (target.kind === "dat") {
     if (!path.toLowerCase().endsWith(".dat")) {
-      setStatus(target.slot, "需要 .dat 文件", "error");
+      setStatus(target.slot, t("state.needDat"), "error");
       return;
     }
 
@@ -558,7 +834,7 @@ async function acceptDrop(target: DropTarget, path: string) {
   }
 
   if (!path.toLowerCase().endsWith(".png")) {
-    setImageStatus(target.slot, "需要 .png 文件", "error");
+    setImageStatus(target.slot, t("state.needPng"), "error");
     return;
   }
 
@@ -642,6 +918,51 @@ function bind() {
   toImagesButton.addEventListener("click", enterImages);
   backToFiles.addEventListener("click", () => show("files"));
 
+  openSettings.addEventListener("click", () => {
+    if (currentView !== "settings") settingsReturnView = currentView;
+    show("settings");
+  });
+
+  backFromSettings.addEventListener("click", () => show(settingsReturnView));
+
+  languageSelect.addEventListener("change", () => {
+    const value = languageSelect.value as Language;
+    if (!LANGUAGES.includes(value)) return;
+
+    language = value;
+    try {
+      localStorage.setItem(LANGUAGE_KEY, language);
+    } catch {
+      // 存不了也没关系，这次会话照样生效。
+    }
+
+    applyLanguage();
+  });
+
+  themeButtons.forEach((button) =>
+    button.addEventListener("click", () => {
+      const value = button.dataset.themeChoice;
+      if (value !== "light" && value !== "dark") return;
+
+      try {
+        localStorage.setItem(THEME_KEY, value);
+      } catch {
+        // 存不了也没关系，这次会话照样生效。
+      }
+
+      applyTheme(value);
+    }),
+  );
+
+  must<HTMLAnchorElement>("#about-author").addEventListener("click", () => {
+    openUrl("https://space.bilibili.com/14816").catch(() => {});
+  });
+
+  must<HTMLAnchorElement>(".github-icon").addEventListener("click", (event) => {
+    event.preventDefault();
+    openUrl("https://github.com/TohnoSeika").catch(() => {});
+  });
+
   document.querySelectorAll<HTMLButtonElement>("[data-pick-image]").forEach((button) => {
     button.addEventListener("click", () => pickImage(button.dataset.pickImage as Slot));
   });
@@ -650,6 +971,8 @@ function bind() {
   bindFileDrop();
 }
 
+applyTheme(theme);
 loadSelection();
 bind();
 show("start");
+applyLanguage();

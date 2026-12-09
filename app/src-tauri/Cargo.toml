@@ -1,6 +1,6 @@
 [package]
 name = "splashswap"
-version = "0.1.0"
+version = "1.0.0"
 description = "Minagi SplashSwap —— 给 Photoshop 换一张开屏图的小工具"
 authors = ["Minagi", "Touka"]
 edition = "2024"
