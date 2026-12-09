@@ -11,15 +11,31 @@ use crate::psdat::{DatFile, Entry};
 /// 跟着成品一起放进导出文件夹的三语使用说明。
 const TUTORIAL_FILE_NAME: &str = "使用教程 (Tutorial) (チュートリアル).txt";
 
+/// 导出文件夹里的两个子文件夹：in 存原始 dat 备份，out 存换好图的新 dat。
+const ORIGINAL_DIR_NAME: &str = "in";
+const OUTPUT_DIR_NAME: &str = "out";
+
 const TUTORIAL_TEXT: &str = "\
 【中文】
-请关闭 Adobe Photoshop 后前往 Adobe Photoshop 安装文件夹中的 Resources 文件夹，然后备份其中的 PSIconsHighRes.dat 和 PSIconsLowRes.dat 到安全的地方备用，之后把这里生成的两个新 DAT 文件放到 Resources 文件夹里，重新打开 Adobe Photoshop 后即可看到新启动图。
+这个文件夹里有两个子文件夹：
+· in —— 替换前的原始 DAT 文件备份，万一想换回原版启动图，把它里面的两个文件放回去就行。
+· out —— 已经换好启动图的两个新 DAT 文件，平时用这个。
+
+使用方法：先关闭 Adobe Photoshop，把 out 文件夹里的 PSIconsHighRes.dat 和 PSIconsLowRes.dat 复制到 Adobe Photoshop 安装目录的 Resources 文件夹，覆盖原来的同名文件，重新打开 Adobe Photoshop 就能看到新的启动图了。
 
 【English】
-Please close Adobe Photoshop, then open the Resources folder in the Adobe Photoshop installation folder and back up PSIconsHighRes.dat and PSIconsLowRes.dat to a safe place. After that, put the two new DAT files generated here into the Resources folder. Reopen Adobe Photoshop and you will see the new splash screen.
+This folder contains two subfolders:
+· in — backups of the original DAT files before replacement. If you ever want the default splash screen back, copy these files back into place.
+· out — the two new DAT files with your splash image. This is the one you normally use.
+
+How to use: close Adobe Photoshop first, copy PSIconsHighRes.dat and PSIconsLowRes.dat from the out folder into the Resources folder inside the Adobe Photoshop installation directory, overwriting the existing files with the same names. Reopen Adobe Photoshop and the new splash screen will appear.
 
 【日本語】
-Adobe Photoshop を終了してから、Adobe Photoshop のインストールフォルダー内にある Resources フォルダーを開き、その中の PSIconsHighRes.dat と PSIconsLowRes.dat を安全な場所にバックアップしてください。その後、ここで生成された 2 つの新しい DAT ファイルを Resources フォルダーにコピーします。Adobe Photoshop を再度起動すると、新しいスプラッシュ画面が表示されます。
+このフォルダーには 2 つのサブフォルダーがあります：
+· in — 差し替え前の元の DAT ファイルのバックアップです。標準のスプラッシュ画面に戻したいときは、この中のファイルを元の場所へ戻してください。
+· out — スプラッシュ画面を差し替えた新しい DAT ファイル 2 つです。通常はこちらを使います。
+
+使い方：Adobe Photoshop を終了してから、out フォルダー内の PSIconsHighRes.dat と PSIconsLowRes.dat を Adobe Photoshop のインストールフォルダーにある Resources フォルダーへコピーし、同じ名前のファイルを上書きします。Adobe Photoshop を再度起動すると、新しいスプラッシュ画面が表示されます。
 ";
 
 #[derive(Debug, Deserialize)]
@@ -267,20 +283,30 @@ fn export_now(
 
     validate_folder_name(&folder_name)?;
 
-    let parent = Path::new(&output_dir);
-    let folder = unique_folder(parent, &folder_name);
-    std::fs::create_dir(&folder).map_err(|error| format!("创建保存文件夹失败：{error}"))?;
+    let high_name = dat_file_name(&request.high.dat)?;
+    let low_name = dat_file_name(&request.low.dat)?;
 
-    let high_dest = destination(&request.high.dat, &folder)?;
-    let low_dest = destination(&request.low.dat, &folder)?;
-
-    if high_dest == low_dest {
+    if high_name == low_name {
         return Err("两个 dat 的文件名一样，没办法放进同一个文件夹".to_string());
     }
 
-    std::fs::write(&high_dest, &high_dat)
+    let folder = unique_folder(Path::new(&output_dir), &folder_name);
+    let original_dir = folder.join(ORIGINAL_DIR_NAME);
+    let output_folder = folder.join(OUTPUT_DIR_NAME);
+
+    std::fs::create_dir(&folder).map_err(|error| format!("创建保存文件夹失败：{error}"))?;
+    std::fs::create_dir(&original_dir)
+        .map_err(|error| format!("创建 in 文件夹失败：{error}"))?;
+    std::fs::create_dir(&output_folder)
+        .map_err(|error| format!("创建 out 文件夹失败：{error}"))?;
+
+    // 原 dat 原样备份一份，想还原的时候直接拿回去。
+    backup_dat(&request.high.dat, &original_dir.join(&high_name))?;
+    backup_dat(&request.low.dat, &original_dir.join(&low_name))?;
+
+    std::fs::write(output_folder.join(&high_name), &high_dat)
         .map_err(|error| format!("保存 High 副本失败：{error}"))?;
-    std::fs::write(&low_dest, &low_dat)
+    std::fs::write(output_folder.join(&low_name), &low_dat)
         .map_err(|error| format!("保存 Low 副本失败：{error}"))?;
 
     let tutorial_dest = folder.join(TUTORIAL_FILE_NAME);
@@ -341,10 +367,16 @@ fn prepare_slot(slot: &ExportSlot) -> Result<Vec<u8>, String> {
         .map_err(|error| error.to_string())
 }
 
-fn destination(source: &str, directory: &Path) -> Result<PathBuf, String> {
-    let name = Path::new(source)
+/// 只取文件名，原 dat 和副本在外层文件夹里用同一个名字。
+fn dat_file_name(source: &str) -> Result<PathBuf, String> {
+    Path::new(source)
         .file_name()
-        .ok_or("原 dat 路径没有文件名")?;
+        .map(PathBuf::from)
+        .ok_or_else(|| "原 dat 路径没有文件名".to_string())
+}
 
-    Ok(directory.join(name))
+fn backup_dat(source: &str, dest: &Path) -> Result<(), String> {
+    std::fs::copy(source, dest)
+        .map(|_| ())
+        .map_err(|error| format!("备份原始 dat 失败：{error}"))
 }
