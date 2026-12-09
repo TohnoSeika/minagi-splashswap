@@ -15,3 +15,7 @@ Desktop.ini
 /*
 !/.gitignore
 !/app/
+
+# 本机的临时启动器——以后有正经的安装版/便携版就不需要它们了
+app/start-dev.cmd
+app/start-dev.ps1
