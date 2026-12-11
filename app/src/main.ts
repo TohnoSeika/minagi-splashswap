@@ -5,6 +5,17 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
+// 窗口默认是藏着创建的；万一初始化中途出错，5 秒后也让它露头，别让人以为程序没启动。
+const revealFallback = setTimeout(() => {
+  try {
+    getCurrentWindow()
+      .show()
+      .catch(() => {});
+  } catch {
+    // 浏览器里预览时没有 Tauri 窗口，忽略就好。
+  }
+}, 5000);
+
 type Target = { width: number; height: number; entry: number };
 type Version = { high: Target; low: Target };
 type AppConfig = {
@@ -70,6 +81,7 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "common.next": "下一步",
     "common.prev": "上一步",
     "common.browse": "浏览",
+    "common.clear": "清空",
     "dat.title": "载入资源文件",
     "dat.placeholder": "拖入或选择 .dat 文件",
     "images.title": "载入成品图片",
@@ -93,14 +105,12 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "about.line2": "im minagi, im everywhere",
     "about.note": "本软件为免费软件，不会收取任何费用",
     "state.checking": "正在检查…",
-    "state.datLoaded": "条目 #{entry} · {width}×{height} · 槽位 {slot}",
+    "state.datLoaded": "图片 #{entry} · 尺寸 {width}×{height}",
     "state.preparing": "正在准备…",
     "state.exported": "新的 DAT 文件已保存在\n{folder}\n（High {high} / Low {low}）",
     "state.needDat": "需要 .dat 文件",
     "state.needPng": "需要 .png 文件",
-    "image.indexed": "已转为索引色（{colors} 色）",
-    "image.indexedPlain": "索引色",
-    "image.loaded": "{width}×{height} · {mode} · {bytes} / 槽位 {limit}",
+    "image.loaded": "{width}×{height} · {bytes}",
     "resources.photoshop": "资源文件位于 Photoshop 安装文件夹的 Resources 文件夹内",
     "dat.exportStock": "导出原始开屏图",
     "state.stockExported": "原始开屏图已保存到\n{folder}",
@@ -112,6 +122,7 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "common.next": "下一步",
     "common.prev": "上一步",
     "common.browse": "瀏覽",
+    "common.clear": "清空",
     "dat.title": "載入資源檔案",
     "dat.placeholder": "拖入或選擇 .dat 檔案",
     "images.title": "載入成品圖片",
@@ -135,14 +146,12 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "about.line2": "im minagi, im everywhere",
     "about.note": "本軟體為免費軟體，不會收取任何費用",
     "state.checking": "正在檢查…",
-    "state.datLoaded": "條目 #{entry} · {width}×{height} · 槽位 {slot}",
+    "state.datLoaded": "圖片 #{entry} · 尺寸 {width}×{height}",
     "state.preparing": "正在準備…",
     "state.exported": "新的 DAT 檔案已儲存在\n{folder}\n（High {high} / Low {low}）",
     "state.needDat": "需要 .dat 檔案",
     "state.needPng": "需要 .png 檔案",
-    "image.indexed": "已轉為索引色（{colors} 色）",
-    "image.indexedPlain": "索引色",
-    "image.loaded": "{width}×{height} · {mode} · {bytes} / 槽位 {limit}",
+    "image.loaded": "{width}×{height} · {bytes}",
     "resources.photoshop": "資源檔案位於 Photoshop 安裝資料夾的 Resources 資料夾內",
     "dat.exportStock": "匯出原始開屏圖",
     "state.stockExported": "原始開屏圖已儲存到\n{folder}",
@@ -154,6 +163,7 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "common.next": "Next",
     "common.prev": "Back",
     "common.browse": "Browse",
+    "common.clear": "Clear",
     "dat.title": "Load resource files",
     "dat.placeholder": "Drop or choose a .dat file",
     "images.title": "Load finished images",
@@ -177,14 +187,12 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "about.line2": "im minagi, im everywhere",
     "about.note": "This software is free and will never charge any fees",
     "state.checking": "Checking…",
-    "state.datLoaded": "Entry #{entry} · {width}×{height} · Slot {slot}",
+    "state.datLoaded": "Image #{entry} · Size {width}×{height}",
     "state.preparing": "Preparing…",
     "state.exported": "New DAT files saved to\n{folder}\n(High {high} / Low {low})",
     "state.needDat": "A .dat file is required",
     "state.needPng": "A .png file is required",
-    "image.indexed": "Converted to indexed color ({colors} colors)",
-    "image.indexedPlain": "Indexed color",
-    "image.loaded": "{width}×{height} · {mode} · {bytes} / slot {limit}",
+    "image.loaded": "{width}×{height} · {bytes}",
     "resources.photoshop":
       "Resource files are in the Resources folder of the Photoshop installation directory",
     "dat.exportStock": "Export original splash",
@@ -197,6 +205,7 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "common.next": "次へ",
     "common.prev": "戻る",
     "common.browse": "参照",
+    "common.clear": "クリア",
     "dat.title": "リソースファイルを読み込む",
     "dat.placeholder": ".dat ファイルをドロップまたは選択",
     "images.title": "完成画像を読み込む",
@@ -220,14 +229,12 @@ const MESSAGES: Record<Language, Record<string, string>> = {
     "about.line2": "im minagi, im everywhere",
     "about.note": "このソフトウェアは無料です。料金を請求することは一切ありません",
     "state.checking": "確認中…",
-    "state.datLoaded": "エントリ #{entry} · {width}×{height} · スロット {slot}",
+    "state.datLoaded": "画像 #{entry} · サイズ {width}×{height}",
     "state.preparing": "準備中…",
     "state.exported": "新しい DAT ファイルを保存しました\n{folder}\n（High {high} / Low {low}）",
     "state.needDat": ".dat ファイルが必要です",
     "state.needPng": ".png ファイルが必要です",
-    "image.indexed": "インデックスカラーに変換（{colors} 色）",
-    "image.indexedPlain": "インデックスカラー",
-    "image.loaded": "{width}×{height} · {mode} · {bytes} / スロット {limit}",
+    "image.loaded": "{width}×{height} · {bytes}",
     "resources.photoshop":
       "リソースファイルは Photoshop のインストールフォルダー内の Resources にあります",
     "dat.exportStock": "元のスプラッシュを書き出す",
@@ -341,8 +348,10 @@ const lowDatHint = must<HTMLElement>("#low-dat-hint");
 const resourcesHintElement = must<HTMLElement>("#resources-hint");
 const exportStockButton = must<HTMLButtonElement>("#export-stock");
 const stockStatus = must<HTMLElement>("#stock-status");
+const clearDatsButton = must<HTMLButtonElement>("#clear-dats");
 const toImagesButton = must<HTMLButtonElement>("#to-images");
 const backToFiles = must<HTMLButtonElement>("#back-to-files");
+const clearImagesButton = must<HTMLButtonElement>("#clear-images");
 const highImagePathInput = must<HTMLInputElement>("#high-image-path");
 const lowImagePathInput = must<HTMLInputElement>("#low-image-path");
 const highImageStatus = must<HTMLElement>("#high-image-status");
@@ -422,21 +431,14 @@ function datStatusText(info: DatInfo): string {
     entry: info.entryIndex,
     width: info.width,
     height: info.height,
-    slot: formatBytes(info.slotBytes),
   });
 }
 
 function imageStatusText(info: ImageInfo): string {
-  const mode = info.converted
-    ? t("image.indexed", { colors: info.colors })
-    : t("image.indexedPlain");
-
   return t("image.loaded", {
     width: info.width,
     height: info.height,
-    mode,
     bytes: formatBytes(info.bytes),
-    limit: formatBytes(info.limitBytes),
   });
 }
 
@@ -495,6 +497,23 @@ function applyTheme(value: Theme) {
   });
 }
 
+/** 窗口藏着创建，主题和界面都就绪后再亮出来，启动时才不会闪一下亮色。 */
+async function revealWindow() {
+  clearTimeout(revealFallback);
+  if (!("__TAURI_INTERNALS__" in window)) return;
+
+  const appWindow = getCurrentWindow();
+  const background = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+
+  try {
+    await appWindow.setBackgroundColor(background);
+  } catch {
+    // 设不了底色也继续，至少先把窗口显示出来。
+  }
+
+  await appWindow.show().catch(() => {});
+}
+
 function selectionKey(app = state.app, version = state.version): string {
   return `${app}:${version}`;
 }
@@ -527,6 +546,14 @@ function applySelection(selection: Persisted | undefined) {
   lowPathInput.value = data.lowPath;
   highImagePathInput.value = data.highImagePath;
   lowImagePathInput.value = data.lowImagePath;
+
+  updateClearButtons();
+}
+
+/** 「清空」只在真的有东西可清的时候才亮起来。 */
+function updateClearButtons() {
+  clearDatsButton.disabled = !(highPathInput.value || lowPathInput.value);
+  clearImagesButton.disabled = !(highImagePathInput.value || lowImagePathInput.value);
 }
 
 function saveSelection() {
@@ -700,6 +727,7 @@ async function pickDat(slot: Slot) {
 
   const input = slot === "high" ? highPathInput : lowPathInput;
   input.value = path;
+  updateClearButtons();
   saveSelection();
   await inspectSlot(slot, path);
 }
@@ -714,6 +742,23 @@ function enterFiles() {
   if (lowPathInput.value) inspectSlot("low", lowPathInput.value);
   else setStatus("low", "", "muted");
 
+  updateStockButton();
+}
+
+/** 只清资源路径，已经选好的成品图片留着，换好 dat 还能接着用。 */
+function clearDats() {
+  highPathInput.value = "";
+  lowPathInput.value = "";
+  state.high = null;
+  state.low = null;
+
+  setStatus("high", "", "muted");
+  setStatus("low", "", "muted");
+  setStockStatus("", "muted");
+
+  saveSelection();
+  updateClearButtons();
+  updateImagesButton();
   updateStockButton();
 }
 
@@ -785,6 +830,7 @@ async function pickImage(slot: Slot) {
 
   const input = imagePathInput(slot);
   input.value = path;
+  updateClearButtons();
   saveSelection();
   await inspectImage(slot, path);
 }
@@ -816,6 +862,24 @@ function enterImages() {
 
 function updateApplyButton() {
   applyButton.disabled = state.busy || !state.highImage || !state.lowImage;
+}
+
+/** 清空图片不动 dat；dat 还在，重新挑图片就能继续。 */
+function clearImages() {
+  highImagePathInput.value = "";
+  lowImagePathInput.value = "";
+  state.highImage = null;
+  state.lowImage = null;
+
+  showImagePreview("high", "");
+  showImagePreview("low", "");
+  setImageStatus("high", "", "muted");
+  setImageStatus("low", "", "muted");
+  setApplyStatus("", "muted");
+
+  saveSelection();
+  updateClearButtons();
+  updateApplyButton();
 }
 
 /* ---------- 导出副本 ---------- */
@@ -916,6 +980,7 @@ async function acceptDrop(target: DropTarget, path: string) {
 
     const input = target.slot === "high" ? highPathInput : lowPathInput;
     input.value = path;
+    updateClearButtons();
     saveSelection();
     await inspectSlot(target.slot, path);
     return;
@@ -928,6 +993,7 @@ async function acceptDrop(target: DropTarget, path: string) {
 
   const input = imagePathInput(target.slot);
   input.value = path;
+  updateClearButtons();
   saveSelection();
   await inspectImage(target.slot, path);
 }
@@ -1008,6 +1074,7 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-pick]").forEach((button) => {
     button.addEventListener("click", () => pickDat(button.dataset.pick as Slot));
   });
+  clearDatsButton.addEventListener("click", clearDats);
 
   toImagesButton.addEventListener("click", enterImages);
   backToFiles.addEventListener("click", () => show("files"));
@@ -1060,6 +1127,7 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-pick-image]").forEach((button) => {
     button.addEventListener("click", () => pickImage(button.dataset.pickImage as Slot));
   });
+  clearImagesButton.addEventListener("click", clearImages);
 
   applyButton.addEventListener("click", exportDats);
   exportStockButton.addEventListener("click", exportStockPngs);
@@ -1072,3 +1140,4 @@ loadSelection();
 bind();
 show("start");
 applyLanguage();
+revealWindow();

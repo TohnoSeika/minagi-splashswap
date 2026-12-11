@@ -144,7 +144,9 @@ mod tests {
     #[test]
     #[ignore = "需要素材目录，手动运行"]
     fn 真实素材能放进槽位() {
-        let base = Path::new(r"Z:\Studio\Code\Minagi_SplashSwap");
+        // 素材在仓库根目录（不进版本库）；cargo test 的工作目录是 src-tauri，
+        // 所以退两级，别把本机路径写进源码里。
+        let base = Path::new("../..");
         let cases = [
             ("DAT/2025/2025_old/Hi提取/PSIconsHighRes.dat", "DAT/2025/2025_new/2429.png", 1532, 1032),
             ("DAT/2025/2025_old/Low提取/PSIconsLowRes.dat", "DAT/2025/2025_new/2624.png", 766, 516),

@@ -397,7 +397,8 @@ mod tests {
     #[test]
     #[ignore = "需要素材目录，手动运行"]
     fn 替换结果和现成成品逐字节一致() {
-        let root = std::path::PathBuf::from(r"Z:\Studio\Code\Minagi_SplashSwap\2025");
+        // 素材放在仓库根目录的 2025/ 里（不进版本库），用相对路径免得带出本机目录。
+        let root = std::path::PathBuf::from("../../2025");
         let pairs = [
             (
                 "Hi提取/PSIconsHighRes.dat",

@@ -4,11 +4,12 @@
 
 Give Adobe Photoshop a splash screen of your own — simple, clean, fast.
 
-A Windows desktop tool that replaces the Photoshop startup image with any picture you like.  
-It reads `PSIconsHighRes.dat` / `PSIconsLowRes.dat`, prepares your PNG so it fits the slot, and writes a ready-to-use DAT pair.  
+A Windows tool for changing the Adobe Photoshop splash image — replace the startup screen with any picture you like.  
 Built with Tauri 2 + Rust — lightweight and elegant.
+It also does not require administrator privileges or network access.
 
-Minagi SplashSwap only supports replacing the splash screen in Adobe Photoshop 2020 through 2027. Other Photoshop versions and other Adobe applications are not supported yet.
+Minagi SplashSwap only supports replacing the splash screen in Adobe Photoshop 2020 through 2027.
+Other Photoshop versions are not supported, and neither are other Adobe applications.
 
 ---
 
@@ -16,9 +17,9 @@ Minagi SplashSwap only supports replacing the splash screen in Adobe Photoshop 2
 
 - 🖼️ **Custom splash screen** — replace the Photoshop startup image with your own picture
 - 🗂️ **High & Low resolution** — handles both `PSIconsHighRes.dat` and `PSIconsLowRes.dat` in one pass
-- 🧠 **Automatic preparation** — checks the size, converts true color to indexed PNG, and steps the palette down from 256 colors until it fits the slot
-- 📦 **Safe export** — writes a folder with original DAT backups in `in/`, new DAT files in `out/`, and a three-language tutorial
-- 🖼️ **Export the original splash** — pull the stock startup image out of the DAT files
+- 🧠 **Automatic preparation** — checks the size automatically and embeds the image into the resource file
+- 📦 **Safe export** — the generated folder contains the original DAT backups, the new DAT files, and a three-language tutorial
+- 🖼️ **Export the original splash** — export the stock startup PNG from the original resource DAT files
 - 🌐 **Multi-language UI** — 简体中文 · 繁體中文 · English · 日本語
 - 🎨 **Light & dark themes** — switch the interface appearance
 - 🚀 **Performance** — compact and quick to start
@@ -30,11 +31,11 @@ Minagi SplashSwap only supports replacing the splash screen in Adobe Photoshop 2
 | Step | Description |
 |:---|:---|
 | 1️⃣ **Choose the version** | Pick Adobe Photoshop and your Photoshop version (2020–2027) |
-| 2️⃣ **Load the DAT files** | Drop or select `PSIconsHighRes.dat` and `PSIconsLowRes.dat` from the Photoshop `Resources` folder |
-| 3️⃣ **Load your images** | Drop a prepared PNG for High and Low; the tool validates the size and shows how much of the slot is used |
+| 2️⃣ **Load the DAT files** | Drop the `PSIconsHighRes.dat` and `PSIconsLowRes.dat` files from the `Resources` folder inside your Photoshop installation directory |
+| 3️⃣ **Load your images** | Drop the prepared High / Low PNG images |
 | 4️⃣ **Generate files** | Click "Generate files", choose where to save, and the tool writes the folder for you |
 
-> 🖼️ You can also click **Export original splash** to save the stock startup image from the DAT files.
+> 🖼️ You can also export the stock startup splash as a PNG from the DAT loading screen, which makes it easy to edit further.
 
 ---
 
@@ -78,12 +79,17 @@ Inside the folder:
 3. Reopen Photoshop — the new splash screen appears.
 
 > 💡 To go back to the default splash, copy the files from `in/` back into `Resources`.
+> The tool backs up both original DAT files automatically when generating, but it is still a good idea to create a folder inside `Resources` and keep your own copy of the two original DAT files.
 
 ---
 
 ## 🖼 Screenshots
 
-<!-- Screenshots coming soon: put them in the screenshots/ folder -->
+<p align="center"><img src="Screenshots/EN/EN-1.png" alt="Get started" width="836"></p>
+
+<p align="center"><img src="Screenshots/EN/EN-2.png" alt="Load resource files" width="836"></p>
+
+<p align="center"><img src="Screenshots/EN/EN-3.png" alt="Load finished images" width="836"></p>
 
 ---
 
@@ -92,7 +98,7 @@ Inside the folder:
 ### v1.0.0
 - 🎉 Initial release
 - 🖼️ Replace the Photoshop startup splash for versions 2020–2027
-- 🧠 Automatic size check, indexed-color conversion, and palette stepping
+- 🧠 Automatic size check, conversion, and embedding
 - 📦 Export with original DAT backups and a three-language tutorial
 - 🖼️ Export the original splash image
 - 🌐 Simplified Chinese / Traditional Chinese / English / Japanese UI

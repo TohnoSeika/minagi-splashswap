@@ -3,6 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // 第一帧之前就把主题定下来，暗色模式启动时才不会先闪一下亮色。
+      try {
+        const saved = localStorage.getItem("splashswap.theme");
+        document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
+      } catch {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
     <title>Minagi SplashSwap</title>
     <link rel="stylesheet" href="/src/styles.css" />
     <script type="module" src="/src/main.ts" defer></script>
@@ -66,7 +75,10 @@
         <div class="panel files-panel">
           <div class="wizard-body">
             <div class="files-fields">
-              <h2 class="panel-title" data-i18n="dat.title">载入资源文件</h2>
+              <div class="panel-title-row">
+                <h2 class="panel-title" data-i18n="dat.title">载入资源文件</h2>
+                <button id="clear-dats" class="secondary clear-button" disabled data-i18n="common.clear">清空</button>
+              </div>
 
               <div class="dat-field">
                 <div class="dat-title">
@@ -110,7 +122,10 @@
       <section class="view" data-view="images" hidden>
         <div class="panel images-panel">
           <div class="wizard-body images-body">
-            <h2 class="panel-title" data-i18n="images.title">载入成品图片</h2>
+            <div class="panel-title-row">
+              <h2 class="panel-title" data-i18n="images.title">载入成品图片</h2>
+              <button id="clear-images" class="secondary clear-button" disabled data-i18n="common.clear">清空</button>
+            </div>
 
             <div class="image-grid">
               <div class="image-card">

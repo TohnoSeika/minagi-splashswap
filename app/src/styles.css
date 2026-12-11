@@ -476,6 +476,62 @@ input:focus {
   box-shadow: 0 0 0 3px rgba(231, 154, 176, 0.16);
 }
 
+/* 原生下拉弹层是系统画的，圆角改不动……
+   所以借 Chromium 135+ 的可定制 select，把弹层也拉回圆角的方向。
+   旧内核看不懂 base-select，会自动落回上面的原生样式，不会坏掉。 */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  /* 箭头继续用上面那枚 SVG，就不需要原生指示图标了。 */
+  select::picker-icon {
+    display: none;
+  }
+
+  /* 浏览器默认会贴着选中项往上翻。桃华想让它像普通下拉框一样朝下，
+     就按住 block-end，不让它自己翻；高度也收一收，600px 高的窗口里才装得下。 */
+  ::picker(select) {
+    box-sizing: border-box;
+    position-area: block-end;
+    position-try-fallbacks: none;
+    max-height: 250px;
+    margin-top: 6px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    overflow-y: auto;
+  }
+
+  select option {
+    padding: 6px 12px;
+    border-radius: 8px;
+    color: var(--text);
+    text-align: left;
+    background: transparent;
+    outline: none;
+    cursor: pointer;
+    transition: background 140ms var(--ease), color 140ms var(--ease);
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background: var(--accent-soft);
+  }
+
+  select option:checked {
+    color: var(--accent-deep);
+    font-weight: 500;
+  }
+
+  select option::checkmark {
+    display: none;
+  }
+}
+
 input[readonly] {
   color: var(--text-soft);
   text-overflow: ellipsis;
@@ -532,6 +588,21 @@ button {
 .secondary:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* 「清空」紧挨在标题右边；按钮轻一点，不跟标题抢戏。 */
+.panel-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.clear-button {
+  flex: none;
+  padding: 5px 14px;
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
 /* ---------- 文件与图片窗口 ---------- */
